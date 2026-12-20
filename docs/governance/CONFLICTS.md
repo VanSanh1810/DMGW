@@ -32,6 +32,19 @@
 | --- | --- | --- | --- | --- |
 | `v1.0` | [CONFLICTS_v1.0_phase0.md](conflicts/CONFLICTS_v1.0_phase0.md) | Phase 0 (`iam`, `workspace`, `config`, `audit`, `db:seed`) | **RESOLVED** (2026-12-20) | `CONFLICT-01`..`04` approved with **Option A**; `INFO-01`..`04` confirmed. |
 | `v1.1` | [CONFLICTS_v1.1_phase1.md](conflicts/CONFLICTS_v1.1_phase1.md) | Phase 1 (`dataset`, `@dmgw/shared`, Foundation UI) | **APPROVED** (2026-12-20) | `CONFLICT-05`..`07` approved with **Option A** (+ fieldName immutability, no-JSON BK, required/nullable JSDoc, real `ChangeManagementFacade` UNAVAILABLE); `INFO-05`..`07` approved. |
+| `v1.2` | [CONFLICTS_v1.2_phase2.md](conflicts/CONFLICTS_v1.2_phase2.md) | Phase 2 (`intake`, `data-heavy` Worker, Screens 8–9 UI) | **APPROVED** (2026-12-20) | `CONFLICT-08`..`11` approved with **Option A** (CSV BOM Error Report, `SourceScopeDto`, real `REFERENCE` Parquet lookup, offline `.xlsx` via `exceljs`); `INFO-08`..`11` approved. |
+
+---
+
+## Phase 2 Approved Summary (v1.2 — 2026-12-20)
+
+All 4 Phase 2 conflicts & 4 Protected Core notes were approved by Human with **Option A** (full archive in [conflicts/CONFLICTS_v1.2_phase2.md](conflicts/CONFLICTS_v1.2_phase2.md)):
+
+- **CONFLICT-08 — APPROVED (Option A):** UTF-8 BOM CSV Batch Error Report (`rowNumber,businessKey,fieldName,ruleCode,ruleVersion,ruleType,severity,rawValue,errorMessage`), canonical `ValidationErrorSummaryDto` (top 5 sample messages/rule) & `ColumnProfileStatDto[]`, additive `batch` on `202 Accepted`, and `{ data: null }` on `/profiling` while in progress.
+- **CONFLICT-09 — APPROVED (Option A):** Canonical `SourceScopeDto` (`null` | `{ mode: 'ENTIRE_DATASET' }` | `{ mode: 'FILTER', conditions }`) validated against Active Schema; reject non-null `sourceScope` on `DELTA_IMPORT` (`400 VALIDATION_ERROR`).
+- **CONFLICT-10 — APPROVED (Option A):** Real DuckDB `LEFT ANTI JOIN` `REFERENCE` validation against target Dataset's `PUBLISHED` Parquet snapshot (same `projectId`); fail non-null incoming values when target has no `PUBLISHED` version yet.
+- **CONFLICT-11 — APPROVED (Option A):** Add `exceljs` + `multer`/`@types/multer` in `@dmgw/backend`; stream `.xlsx` first worksheet to temp CSV in `os.tmpdir()/dmgw-jobs/{jobId}` then feed DuckDB Ephemeral `read_csv` 100% offline.
+- **INFO-08..11 — APPROVED:** Additive `@dmgw/shared` contracts & `'dataBatch'` in `ResourceScopeType`; disk-streaming `S3Service.uploadFileFromPath`/`downloadToFile`; direct `IdempotencyService` usage for multipart SHA-256; controller-free `WorkerAppModule` Facade wiring; `e2e/fixtures/worker.fixture.ts` keeping `playwright.config.ts` untouched.
 
 ---
 

@@ -1,11 +1,16 @@
 import {
   DEFAULT_ROLE_DEFINITIONS,
   DEFAULT_SYSTEM_CONFIGS,
+  DataBatchStatus,
+  FileFormat,
+  INTAKE_PROCESS_BATCH_JOB,
+  ImportMode,
   PERMISSION_CATALOG,
   Permission,
   RbacScope,
   RoleCode,
   SchemaFieldDataType,
+  ValidationRuleType,
 } from './index';
 
 describe('@dmgw/shared RBAC & Config baseline contracts', () => {
@@ -50,6 +55,31 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
       'DATE',
       'TIMESTAMP',
       'JSON',
+    ]);
+  });
+
+  it('exports Phase 2 intake job constant, batch/import enums, and all 9 ValidationRuleType values', () => {
+    expect(INTAKE_PROCESS_BATCH_JOB).toBe('intake-process-batch');
+    expect(Object.values(DataBatchStatus)).toEqual([
+      'UPLOADED',
+      'PROFILING',
+      'VALIDATING',
+      'VALID',
+      'INVALID',
+      'FAILED',
+    ]);
+    expect(Object.values(ImportMode)).toEqual(['FULL_IMPORT', 'DELTA_IMPORT']);
+    expect(Object.values(FileFormat)).toEqual(['XLSX', 'CSV']);
+    expect(Object.values(ValidationRuleType)).toEqual([
+      'REQUIRED',
+      'DATA_TYPE',
+      'UNIQUE',
+      'ENUM',
+      'REFERENCE',
+      'DATE_FORMAT',
+      'NUMERIC_RANGE',
+      'STRING_LENGTH',
+      'BUSINESS_KEY',
     ]);
   });
 });

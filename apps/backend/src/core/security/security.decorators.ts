@@ -16,7 +16,8 @@ export type ResourceScopeType =
   | 'validationRule'
   | 'pipeline'
   | 'changeRequest'
-  | 'changeSet';
+  | 'changeSet'
+  | 'dataBatch';
 
 export interface PermissionRequirement {
   permission: PermissionCode;

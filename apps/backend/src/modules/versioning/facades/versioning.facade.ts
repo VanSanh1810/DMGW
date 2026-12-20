@@ -16,7 +16,7 @@ import {
   ErrorCode,
 } from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
@@ -78,5 +78,29 @@ export class VersioningFacade {
     }
 
     return result;
+  }
+
+  async getPublishedVersionForDataset(
+    datasetId: string,
+    tx?: TransactionContext,
+  ): Promise<{ id: string; versionNumber: number; s3Key: string; schemaVersionId: string } | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: datasetVersions.id,
+        versionNumber: datasetVersions.versionNumber,
+        s3Key: datasetVersions.s3Key,
+        schemaVersionId: datasetVersions.schemaVersionId,
+      })
+      .from(datasetVersions)
+      .where(
+        and(
+          eq(datasetVersions.datasetId, datasetId),
+          eq(datasetVersions.status, DatasetVersionStatus.PUBLISHED),
+        ),
+      )
+      .limit(1);
+
+    return rows[0] ?? null;
   }
 }

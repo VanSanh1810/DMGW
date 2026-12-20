@@ -1,5 +1,8 @@
 import { createHash } from 'crypto';
+import { createReadStream, createWriteStream } from 'fs';
+import { stat } from 'fs/promises';
 import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -88,6 +91,54 @@ export class S3Service implements OnModuleDestroy {
       throw new Error(`Empty S3 object body for key: ${key}`);
     }
     return response.Body as Readable;
+  }
+
+  async uploadFileFromPath(
+    key: string,
+    filePath: string,
+    contentType = 'application/octet-stream',
+    precomputed?: { checksumSha256: string; sizeBytes: number },
+    bucket = this.bucket,
+  ): Promise<UploadStreamResult> {
+    let checksumSha256 = precomputed?.checksumSha256;
+    let sizeBytes = precomputed?.sizeBytes;
+
+    if (checksumSha256 === undefined || sizeBytes === undefined) {
+      const [fileStat, computedHash] = await Promise.all([
+        stat(filePath),
+        (async () => {
+          const hash = createHash('sha256');
+          for await (const chunk of createReadStream(filePath)) {
+            hash.update(chunk as Buffer);
+          }
+          return hash.digest('hex');
+        })(),
+      ]);
+      sizeBytes = fileStat.size;
+      checksumSha256 = computedHash;
+    }
+
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: createReadStream(filePath),
+        ContentLength: sizeBytes,
+        ContentType: contentType,
+      }),
+    );
+
+    return {
+      bucket,
+      key,
+      checksumSha256,
+      sizeBytes,
+    };
+  }
+
+  async downloadToFile(key: string, destPath: string, bucket = this.bucket): Promise<void> {
+    const stream = await this.downloadStream(key, bucket);
+    await pipeline(stream, createWriteStream(destPath));
   }
 
   async deleteObject(key: string, bucket = this.bucket): Promise<void> {

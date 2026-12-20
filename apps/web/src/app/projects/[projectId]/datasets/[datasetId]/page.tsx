@@ -24,6 +24,9 @@ export default function DatasetDetailPage() {
     Permission.DATASET_MANAGE,
     project?.organizationId,
   );
+  const canViewImports =
+    hasProjectPermission(me, projectId, Permission.INTAKE_READ, project?.organizationId) ||
+    hasProjectPermission(me, projectId, Permission.INTAKE_UPLOAD, project?.organizationId);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -88,13 +91,24 @@ export default function DatasetDetailPage() {
           >
             &larr; Back to Datasets
           </Link>
-          <Link
-            href={`/projects/${projectId}/datasets/${datasetId}/schemas`}
-            data-testid="manage-schemas-link"
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-          >
-            Manage Schemas &amp; Validation Rules
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {canViewImports && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/imports`}
+                data-testid="manage-imports-link"
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Data Intake / Imports
+              </Link>
+            )}
+            <Link
+              href={`/projects/${projectId}/datasets/${datasetId}/schemas`}
+              data-testid="manage-schemas-link"
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              Manage Schemas &amp; Validation Rules
+            </Link>
+          </div>
         </div>
 
         <ErrorAlert error={error ?? datasetQuery.error} testId="dataset-detail-error" />

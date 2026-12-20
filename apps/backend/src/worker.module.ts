@@ -7,6 +7,13 @@ import { DuckDbModule } from './core/infrastructure/duckdb/duckdb.module';
 import { buildBullMqConnectionOptions } from './core/infrastructure/queue/queue.module';
 import { RedisModule } from './core/infrastructure/redis/redis.module';
 import { S3Module } from './core/infrastructure/s3/s3.module';
+import { AuditFacade } from './modules/audit/facades/audit.facade';
+import { ConfigFacade } from './modules/config/facades/config.facade';
+import { DatasetFacade } from './modules/dataset/facades/dataset.facade';
+import { IntakeFacade } from './modules/intake/facades/intake.facade';
+import { IntakeWorkerService } from './modules/intake/services/intake-worker.service';
+import { VersioningFacade } from './modules/versioning/facades/versioning.facade';
+import { WorkspaceFacade } from './modules/workspace/facades/workspace.facade';
 import {
   DataHeavyProcessor,
   MaintenanceProcessor,
@@ -16,8 +23,8 @@ import {
 
 /**
  * Worker Process root module (HLD-2C).
- * Loads BullMQ Consumers for all 3 queues + DuckDB ephemeral factory + DB/Redis/S3.
- * Does NOT mount HTTP controllers or open any HTTP port.
+ * Loads BullMQ Consumers for all 3 queues + DuckDB ephemeral factory + DB/Redis/S3
+ * + controller-free Domain Facades. Does NOT mount HTTP controllers or open any HTTP port.
  */
 @Module({
   imports: [
@@ -36,6 +43,13 @@ import {
   ],
   providers: [
     JsonLoggerService,
+    AuditFacade,
+    WorkspaceFacade,
+    ConfigFacade,
+    VersioningFacade,
+    DatasetFacade,
+    IntakeFacade,
+    IntakeWorkerService,
     DataHeavyProcessor,
     TransformExecProcessor,
     MaintenanceProcessor,

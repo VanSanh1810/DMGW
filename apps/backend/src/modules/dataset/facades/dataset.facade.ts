@@ -17,7 +17,7 @@ import {
   type DatasetDto,
   type DatasetSchemaVersionDto,
   type DatasetSchemaVersionSummaryDto,
-  type DatasetStatus,
+  DatasetStatus,
   type SchemaAttachedRuleVersionDto,
   type SchemaFieldDefinitionDto,
   type SchemaVersionStatus,
@@ -26,7 +26,7 @@ import {
   type ValidationSeverity,
 } from '@dmgw/shared';
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   DatabaseService,
   type TransactionContext,
@@ -117,6 +117,30 @@ export class DatasetFacade {
   ): Promise<DatasetDto | null> {
     const db = this.database.executor(tx);
     const rows = await db.select().from(datasets).where(eq(datasets.id, datasetId)).limit(1);
+    const row = rows[0];
+    if (!row) return null;
+
+    const [hydrated] = await this.hydrateDatasetDtos([row], tx);
+    return hydrated ?? null;
+  }
+
+  async getDatasetByCodeInProject(
+    projectId: string,
+    code: string,
+    tx?: TransactionContext,
+  ): Promise<DatasetDto | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(datasets)
+      .where(
+        and(
+          eq(datasets.projectId, projectId),
+          eq(datasets.code, code),
+          ne(datasets.status, DatasetStatus.ARCHIVED),
+        ),
+      )
+      .limit(1);
     const row = rows[0];
     if (!row) return null;
 

@@ -1,10 +1,13 @@
 import {
   AuditActorType,
+  DataBatchStatus,
   DatasetStatus,
   DatasetVersionOperationType,
   DatasetVersionStatus,
   DataSourceStatus,
   EntityStatus,
+  FileFormat,
+  ImportMode,
   MemberStatus,
   RbacScope,
   RuntimeImageStatus,
@@ -13,7 +16,9 @@ import {
   UserStatus,
   ValidationRuleStatus,
   ValidationRuleType,
+  ValidationRunStatus,
   ValidationSeverity,
+  ValidationTargetType,
 } from './enums';
 import { ErrorCode } from './errors-and-config';
 import { PermissionCode } from './permissions';
@@ -565,4 +570,110 @@ export interface HealthResponseDto {
     minio: ServiceCheckStatusDto;
     duckdb: ServiceCheckStatusDto;
   };
+}
+
+// --- Phase 2: Data Intake & Validation DTOs ---
+
+export const INTAKE_PROCESS_BATCH_JOB = 'intake-process-batch' as const;
+
+export interface SourceScopeFilterConditionDto {
+  field: string;
+  op: 'EQ' | 'IN';
+  value: string | number | boolean | Array<string | number | boolean>;
+}
+
+export type SourceScopeDto =
+  | { mode: 'ENTIRE_DATASET' }
+  | { mode: 'FILTER'; conditions: SourceScopeFilterConditionDto[] };
+
+export interface ColumnProfileStatDto {
+  columnName: string;
+  declaredDataType: SchemaFieldDataType | null;
+  inferredDataType: string;
+  presentInFile: boolean;
+  totalCount: number;
+  nullCount: number;
+  nonNullCount: number;
+  distinctCount: number;
+  minValue: string | number | null;
+  maxValue: string | number | null;
+  invalidFormatCount: number;
+  sampleValues: string[];
+}
+
+export interface DataBatchProfileDto {
+  id: BigIntId;
+  dataBatchId: BigIntId;
+  totalRecords: number;
+  duplicateBkCount: number;
+  columnStats: ColumnProfileStatDto[];
+  profiledAt: string;
+}
+
+export interface ValidationRuleErrorSummaryDto {
+  ruleCode: string;
+  ruleVersion: number | null;
+  ruleType: string;
+  fieldName: string | null;
+  severity: ValidationSeverity;
+  count: number;
+  sampleMessages: string[];
+}
+
+export interface ValidationErrorSummaryDto {
+  totalErrors: number;
+  totalWarnings: number;
+  byRule: ValidationRuleErrorSummaryDto[];
+}
+
+export interface ValidationRunDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  schemaVersionId: BigIntId;
+  targetType: ValidationTargetType;
+  dataBatchId: BigIntId | null;
+  changeSetId: BigIntId | null;
+  status: ValidationRunStatus;
+  errorCount: number;
+  errorSummary: ValidationErrorSummaryDto | null;
+  hasErrorReport: boolean;
+  executedAt: string;
+  completedAt: string | null;
+}
+
+export interface DataBatchDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  dataSourceId: BigIntId;
+  dataSourceName?: string;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  importMode: ImportMode;
+  originalFileName: string;
+  fileFormat: FileFormat;
+  fileSizeBytes: BigIntId;
+  fileChecksum: string;
+  sourceScope: SourceScopeDto | null;
+  recordCount: number | null;
+  status: DataBatchStatus;
+  uploadedBy: BigIntId;
+  uploadedAt: string;
+  updatedAt: string;
+  latestValidationRun?: ValidationRunDto | null;
+  profile?: DataBatchProfileDto | null;
+}
+
+export interface ImportAcceptedResponseDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  batch: DataBatchDto;
+}
+
+export interface IntakeJobPayload {
+  batchId: BigIntId;
+  datasetId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  correlationId?: string | null;
 }

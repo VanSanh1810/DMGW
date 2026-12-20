@@ -1,4 +1,4 @@
-import { QueueName } from '@dmgw/shared';
+import { INTAKE_PROCESS_BATCH_JOB, type IntakeJobPayload, QueueName } from '@dmgw/shared';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { type Job } from 'bullmq';
@@ -6,11 +6,18 @@ import { JsonLoggerService } from '../core/common/json-logger.service';
 import { getEnv } from '../core/config/env';
 import { DuckDbEphemeralFactory } from '../core/infrastructure/duckdb/duckdb.module';
 import { RedisService } from '../core/infrastructure/redis/redis.module';
+import { IntakeWorkerService } from '../modules/intake/services/intake-worker.service';
 
-@Processor(QueueName.DATA_HEAVY, { concurrency: 2 })
+@Processor(QueueName.DATA_HEAVY, {
+  concurrency: 2,
+  settings: {
+    backoffStrategy: (attemptsMade: number) => (attemptsMade === 1 ? 5_000 : 15_000),
+  },
+})
 export class DataHeavyProcessor extends WorkerHost {
   constructor(
     private readonly duckdbFactory: DuckDbEphemeralFactory,
+    private readonly intakeWorkerService: IntakeWorkerService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -25,6 +32,16 @@ export class DataHeavyProcessor extends WorkerHost {
       return this.duckdbFactory.runWithEphemeralDb(String(job.id ?? 'ping'), async ({ conn }) => {
         const reader = await conn.runAndReadAll('SELECT 1 AS ok');
         return { ok: reader.getRowObjectsJson().length === 1 };
+      });
+    }
+    if (job.name === INTAKE_PROCESS_BATCH_JOB) {
+      const payload = job.data as IntakeJobPayload;
+      const maxAttempts =
+        typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 3;
+      return this.intakeWorkerService.processBatch(payload, {
+        jobId: String(job.id ?? payload.batchId),
+        attemptsMade: job.attemptsMade,
+        maxAttempts,
       });
     }
     return { status: 'UNHANDLED_JOB_TYPE', name: job.name };
