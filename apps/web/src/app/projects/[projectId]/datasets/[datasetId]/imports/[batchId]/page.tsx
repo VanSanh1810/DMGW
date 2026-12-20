@@ -2,16 +2,20 @@
 
 import {
   DataBatchStatus,
+  Permission,
+  ReconciliationStatus,
   type SourceScopeDto,
   ValidationRunStatus,
   ValidationSeverity,
 } from '@dmgw/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { AppShell, ErrorAlert } from '@/components/app-shell';
 import { intakeApi } from '@/lib/intake-api';
+import { hasProjectPermission } from '@/lib/rbac';
+import { reconciliationApi } from '@/lib/reconciliation-api';
 import { useAuth } from '@/providers/app-providers';
 import { useWorkspace } from '@/providers/workspace-context';
 
@@ -19,6 +23,11 @@ const NON_TERMINAL_STATUSES = new Set<DataBatchStatus>([
   DataBatchStatus.UPLOADED,
   DataBatchStatus.PROFILING,
   DataBatchStatus.VALIDATING,
+]);
+
+const RECONCILIATION_IN_FLIGHT = new Set<ReconciliationStatus>([
+  ReconciliationStatus.QUEUED,
+  ReconciliationStatus.RUNNING,
 ]);
 
 function formatBytes(raw: string | number): string {
@@ -62,16 +71,44 @@ function runBadgeClass(status: ValidationRunStatus): string {
   }
 }
 
+function reconciliationBadgeClass(status: ReconciliationStatus): string {
+  switch (status) {
+    case ReconciliationStatus.COMPLETED:
+      return 'bg-emerald-100 text-emerald-700';
+    case ReconciliationStatus.FAILED:
+    case ReconciliationStatus.SYSTEM_ERROR:
+      return 'bg-red-100 text-red-700';
+    default:
+      return 'bg-indigo-100 text-indigo-700';
+  }
+}
+
 export default function BatchDetailPage() {
   const { projectId, datasetId, batchId } = useParams<{
     projectId: string;
     datasetId: string;
     batchId: string;
   }>();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { me } = useAuth();
-  const { selectedProjectId, setSelectedProjectId } = useWorkspace();
+  const { projects, selectedProjectId, setSelectedProjectId } = useWorkspace();
   const [downloadError, setDownloadError] = useState<unknown>(null);
+  const [reconciliationError, setReconciliationError] = useState<unknown>(null);
+
+  const project = projects.find((p) => p.id === projectId);
+  const canRunReconciliation = hasProjectPermission(
+    me,
+    projectId,
+    Permission.RECONCILIATION_RUN,
+    project?.organizationId,
+  );
+  const canReadReconciliation = hasProjectPermission(
+    me,
+    projectId,
+    Permission.RECONCILIATION_READ,
+    project?.organizationId,
+  );
 
   useEffect(() => {
     if (projectId && selectedProjectId !== projectId) {
@@ -111,8 +148,31 @@ export default function BatchDetailPage() {
     onError: (err) => setDownloadError(err),
   });
 
+  const reconciliationsQuery = useQuery({
+    queryKey: ['batch-reconciliations', batchId],
+    queryFn: () => reconciliationApi.listBatchReconciliations(batchId, { page: 1, limit: 20 }),
+    enabled: Boolean(me && batchId && canReadReconciliation),
+    refetchInterval: (query) => {
+      const items = query.state.data?.data ?? [];
+      return items.some((r) => RECONCILIATION_IN_FLIGHT.has(r.status)) ? 2500 : false;
+    },
+  });
+
+  const triggerReconciliationMutation = useMutation({
+    mutationFn: () => reconciliationApi.triggerReconciliation(batchId),
+    onSuccess: async (res) => {
+      setReconciliationError(null);
+      await queryClient.invalidateQueries({ queryKey: ['batch-reconciliations', batchId] });
+      router.push(
+        `/projects/${projectId}/datasets/${datasetId}/reconciliations/${res.resourceId}`,
+      );
+    },
+    onError: (err) => setReconciliationError(err),
+  });
+
   const profile = profilingQuery.data;
   const run = batch?.latestValidationRun;
+  const reconciliations = reconciliationsQuery.data?.data ?? [];
 
   return (
     <AppShell
@@ -136,7 +196,13 @@ export default function BatchDetailPage() {
         </div>
 
         <ErrorAlert
-          error={downloadError ?? batchQuery.error ?? profilingQuery.error}
+          error={
+            downloadError ??
+            reconciliationError ??
+            batchQuery.error ??
+            profilingQuery.error ??
+            reconciliationsQuery.error
+          }
           testId="batch-detail-error"
         />
 
@@ -187,17 +253,32 @@ export default function BatchDetailPage() {
                   </div>
                 </div>
 
-                {batch.status === DataBatchStatus.INVALID && run?.hasErrorReport && (
-                  <button
-                    type="button"
-                    data-testid="detail-download-error-report"
-                    disabled={downloadMutation.isPending}
-                    onClick={() => downloadMutation.mutate()}
-                    className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
-                  >
-                    {downloadMutation.isPending ? 'Downloading...' : 'Download Error Report (CSV)'}
-                  </button>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {batch.status === DataBatchStatus.VALID && canRunReconciliation && (
+                    <button
+                      type="button"
+                      data-testid="run-reconciliation-button"
+                      disabled={triggerReconciliationMutation.isPending}
+                      onClick={() => triggerReconciliationMutation.mutate()}
+                      className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {triggerReconciliationMutation.isPending
+                        ? 'Starting Reconciliation...'
+                        : 'Run Reconciliation'}
+                    </button>
+                  )}
+                  {batch.status === DataBatchStatus.INVALID && run?.hasErrorReport && (
+                    <button
+                      type="button"
+                      data-testid="detail-download-error-report"
+                      disabled={downloadMutation.isPending}
+                      onClick={() => downloadMutation.mutate()}
+                      className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      {downloadMutation.isPending ? 'Downloading...' : 'Download Error Report (CSV)'}
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -403,6 +484,90 @@ export default function BatchDetailPage() {
                 </table>
               </div>
             </section>
+            {canReadReconciliation && (
+              <section
+                data-testid="batch-reconciliations-section"
+                className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-slate-900">Reconciliation Runs</h2>
+                  <span className="text-xs text-slate-500">
+                    {reconciliationsQuery.isLoading
+                      ? 'Loading...'
+                      : `${reconciliations.length} run${reconciliations.length === 1 ? '' : 's'}`}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500">
+                        <th className="py-2 pr-3 font-semibold">Run ID</th>
+                        <th className="py-2 pr-3 font-semibold">Status</th>
+                        <th className="py-2 pr-3 font-semibold">
+                          INS / UPD / DEL / UNCH / CONF
+                        </th>
+                        <th className="py-2 pr-3 font-semibold">Import CR</th>
+                        <th className="py-2 pr-3 font-semibold">Created</th>
+                        <th className="py-2 text-right font-semibold">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {reconciliations.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-6 text-center text-slate-500">
+                            No reconciliation runs triggered for this batch yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        reconciliations.map((r) => (
+                          <tr key={r.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 pr-3 font-mono font-medium text-slate-900">
+                              #{r.id}
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${reconciliationBadgeClass(r.status)}`}
+                              >
+                                {r.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono text-slate-700">
+                              {r.insertCount} / {r.updateCount} / {r.deleteCandidateCount} /{' '}
+                              {r.unchangedCount} / {r.conflictCount}
+                            </td>
+                            <td className="py-2.5 pr-3 text-slate-700">
+                              {r.changeRequestId ? (
+                                <span className="font-mono">
+                                  #{r.changeRequestId}
+                                  {r.changeRequest ? ` (${r.changeRequest.status})` : ''}
+                                </span>
+                              ) : r.noChange ? (
+                                <span className="text-slate-500">No change</span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="py-2.5 pr-3 text-slate-600">
+                              {new Date(r.createdAt).toLocaleString()}
+                            </td>
+                            <td className="py-2.5 text-right">
+                              <Link
+                                href={`/projects/${projectId}/datasets/${datasetId}/reconciliations/${r.id}`}
+                                data-testid={`view-reconciliation-${r.id}`}
+                                className="font-medium text-indigo-600 hover:text-indigo-800 hover:underline"
+                              >
+                                View Diff &rarr;
+                              </Link>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
           </>
         )}
       </div>

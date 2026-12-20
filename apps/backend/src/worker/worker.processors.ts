@@ -1,4 +1,10 @@
-import { INTAKE_PROCESS_BATCH_JOB, type IntakeJobPayload, QueueName } from '@dmgw/shared';
+import {
+  INTAKE_PROCESS_BATCH_JOB,
+  type IntakeJobPayload,
+  QueueName,
+  RECONCILIATION_RUN_JOB,
+  type ReconciliationJobPayload,
+} from '@dmgw/shared';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { type Job } from 'bullmq';
@@ -7,6 +13,7 @@ import { getEnv } from '../core/config/env';
 import { DuckDbEphemeralFactory } from '../core/infrastructure/duckdb/duckdb.module';
 import { RedisService } from '../core/infrastructure/redis/redis.module';
 import { IntakeWorkerService } from '../modules/intake/services/intake-worker.service';
+import { ReconciliationWorkerService } from '../modules/reconciliation/services/reconciliation-worker.service';
 
 @Processor(QueueName.DATA_HEAVY, {
   concurrency: 2,
@@ -18,6 +25,7 @@ export class DataHeavyProcessor extends WorkerHost {
   constructor(
     private readonly duckdbFactory: DuckDbEphemeralFactory,
     private readonly intakeWorkerService: IntakeWorkerService,
+    private readonly reconciliationWorkerService: ReconciliationWorkerService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -40,6 +48,16 @@ export class DataHeavyProcessor extends WorkerHost {
         typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 3;
       return this.intakeWorkerService.processBatch(payload, {
         jobId: String(job.id ?? payload.batchId),
+        attemptsMade: job.attemptsMade,
+        maxAttempts,
+      });
+    }
+    if (job.name === RECONCILIATION_RUN_JOB) {
+      const payload = job.data as ReconciliationJobPayload;
+      const maxAttempts =
+        typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 3;
+      return this.reconciliationWorkerService.processReconciliation(payload, {
+        jobId: String(job.id ?? payload.reconciliationId),
         attemptsMade: job.attemptsMade,
         maxAttempts,
       });

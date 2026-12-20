@@ -103,4 +103,37 @@ export class VersioningFacade {
 
     return rows[0] ?? null;
   }
+
+  async getVersionById(
+    versionId: string,
+    tx?: TransactionContext,
+  ): Promise<{
+    id: string;
+    datasetId: string;
+    versionNumber: number;
+    s3Key: string;
+    schemaVersionId: string;
+    status: DatasetVersionStatus;
+  } | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: datasetVersions.id,
+        datasetId: datasetVersions.datasetId,
+        versionNumber: datasetVersions.versionNumber,
+        s3Key: datasetVersions.s3Key,
+        schemaVersionId: datasetVersions.schemaVersionId,
+        status: datasetVersions.status,
+      })
+      .from(datasetVersions)
+      .where(eq(datasetVersions.id, versionId))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      ...row,
+      status: row.status as DatasetVersionStatus,
+    };
+  }
 }

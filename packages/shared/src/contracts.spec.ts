@@ -7,7 +7,11 @@ import {
   ImportMode,
   PERMISSION_CATALOG,
   Permission,
+  RECONCILIATION_RUN_JOB,
   RbacScope,
+  ReconciliationClassification,
+  ReconciliationConflictStatus,
+  ReconciliationStatus,
   RoleCode,
   SchemaFieldDataType,
   ValidationRuleType,
@@ -81,5 +85,25 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
       'STRING_LENGTH',
       'BUSINESS_KEY',
     ]);
+  });
+
+  it('exports Phase 3 reconciliation job constant and status/classification/conflict enums', () => {
+    expect(RECONCILIATION_RUN_JOB).toBe('reconciliation-run');
+    expect(Object.values(ReconciliationStatus)).toEqual([
+      'QUEUED',
+      'RUNNING',
+      'COMPLETED',
+      'FAILED',
+      'SYSTEM_ERROR',
+    ]);
+    expect(Object.values(ReconciliationClassification)).toEqual([
+      'INSERT',
+      'UPDATE',
+      'UNCHANGED',
+      'DELETE_CANDIDATE',
+      'CONFLICT',
+      'INVALID',
+    ]);
+    expect(Object.values(ReconciliationConflictStatus)).toEqual(['OPEN', 'RESOLVED']);
   });
 });

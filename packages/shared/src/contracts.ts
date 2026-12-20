@@ -1,15 +1,20 @@
 import {
   AuditActorType,
+  ChangeRequestStatus,
   DataBatchStatus,
   DatasetStatus,
   DatasetVersionOperationType,
   DatasetVersionStatus,
   DataSourceStatus,
+  DeleteCandidateDecision,
   EntityStatus,
   FileFormat,
   ImportMode,
   MemberStatus,
   RbacScope,
+  ReconciliationClassification,
+  ReconciliationConflictStatus,
+  ReconciliationStatus,
   RuntimeImageStatus,
   SchemaFieldDataType,
   SchemaVersionStatus,
@@ -676,4 +681,159 @@ export interface IntakeJobPayload {
   projectId: BigIntId;
   organizationId: BigIntId;
   correlationId?: string | null;
+}
+
+// --- Phase 3: Reconciliation DTOs ---
+
+export const RECONCILIATION_RUN_JOB = 'reconciliation-run' as const;
+
+export interface ImportChangeRequestSummaryDto {
+  id: BigIntId;
+  status: ChangeRequestStatus;
+  requesterId: BigIntId;
+  requestReason: string;
+  bulkDeleteCandidateAction: DeleteCandidateDecision | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReconciliationDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  dataBatchId: BigIntId;
+  baseDatasetVersionId: BigIntId | null;
+  baseDatasetVersionNumber?: number | null;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  importMode?: ImportMode;
+  sourceScope?: SourceScopeDto | null;
+  status: ReconciliationStatus;
+  hasDiffParquet: boolean;
+  insertCount: number;
+  updateCount: number;
+  unchangedCount: number;
+  deleteCandidateCount: number;
+  conflictCount: number;
+  openConflictCount: number;
+  totalConflictFieldCount: number;
+  noChange: boolean;
+  changeRequestId: BigIntId | null;
+  changeRequest: ImportChangeRequestSummaryDto | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdBy: BigIntId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReconciliationAcceptedResponseDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  reconciliation: ReconciliationDto;
+}
+
+export interface ReconciliationJobPayload {
+  reconciliationId: BigIntId;
+  batchId: BigIntId;
+  datasetId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  actorId: BigIntId;
+  correlationId?: string | null;
+}
+
+export interface ReconciliationDiffFieldDto {
+  fieldName: string;
+  currentValue: unknown;
+  incomingValue: unknown;
+  existingProposedValue: unknown;
+  classification: ReconciliationClassification;
+  conflictId: BigIntId | null;
+  conflictStatus: ReconciliationConflictStatus | null;
+  resolutionValue: unknown;
+  resolutionReason: string | null;
+}
+
+export interface ReconciliationDiffItemDto {
+  businessKeyHash: string;
+  businessKeyDisplay: string;
+  businessKeyValues: Record<string, unknown>;
+  classification: ReconciliationClassification;
+  changeSource: string;
+  changedFields: string[];
+  oldValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown> | null;
+  fieldDiffs: ReconciliationDiffFieldDto[];
+}
+
+export interface ReconciliationItemsQueryFilterDto {
+  field: 'classification' | 'businessKey' | 'businessKeyHash';
+  op: 'EQ' | 'IN' | 'CONTAINS';
+  value: string | string[];
+}
+
+export interface ReconciliationItemsQuerySortDto {
+  field: 'businessKey' | 'classification';
+  direction: 'ASC' | 'DESC';
+}
+
+export interface QueryReconciliationItemsRequestDto {
+  page?: number;
+  limit?: number;
+  classifications?: ReconciliationClassification[];
+  searchBusinessKey?: string;
+  sort?: ReconciliationItemsQuerySortDto[];
+  filters?: ReconciliationItemsQueryFilterDto[];
+}
+
+export interface QueryReconciliationItemsResponseDto {
+  reconciliationId: BigIntId;
+  schemaVersionId: BigIntId;
+  businessKeyColumns: string[];
+  columns: string[];
+  items: ReconciliationDiffItemDto[];
+}
+
+export interface ReconciliationConflictPreviousStateDto {
+  status: ReconciliationConflictStatus;
+  resolutionValue: unknown;
+  resolutionReason: string | null;
+  resolvedBy: BigIntId | null;
+  resolvedAt: string | null;
+}
+
+export interface ReconciliationConflictDto {
+  id: BigIntId;
+  reconciliationId: BigIntId;
+  businessKeyHash: string;
+  businessKeyValues: Record<string, unknown>;
+  fieldName: string;
+  currentValue: unknown;
+  incomingValue: unknown;
+  existingProposedValue: unknown;
+  status: ReconciliationConflictStatus;
+  resolutionValue: unknown;
+  resolutionReason: string | null;
+  previousState: ReconciliationConflictPreviousStateDto | null;
+  resolvedBy: BigIntId | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface ResolveConflictItemDto {
+  conflictId: BigIntId;
+  resolutionValue: unknown;
+  resolutionReason: string;
+}
+
+export interface ResolveConflictsRequestDto {
+  resolutions: ResolveConflictItemDto[];
+}
+
+export interface ResolveConflictsResponseDto {
+  reconciliationId: BigIntId;
+  resolvedCount: number;
+  openConflictCount: number;
+  conflicts: ReconciliationConflictDto[];
 }

@@ -33,6 +33,19 @@
 | `v1.0` | [CONFLICTS_v1.0_phase0.md](conflicts/CONFLICTS_v1.0_phase0.md) | Phase 0 (`iam`, `workspace`, `config`, `audit`, `db:seed`) | **RESOLVED** (2026-12-20) | `CONFLICT-01`..`04` approved with **Option A**; `INFO-01`..`04` confirmed. |
 | `v1.1` | [CONFLICTS_v1.1_phase1.md](conflicts/CONFLICTS_v1.1_phase1.md) | Phase 1 (`dataset`, `@dmgw/shared`, Foundation UI) | **APPROVED** (2026-12-20) | `CONFLICT-05`..`07` approved with **Option A** (+ fieldName immutability, no-JSON BK, required/nullable JSDoc, real `ChangeManagementFacade` UNAVAILABLE); `INFO-05`..`07` approved. |
 | `v1.2` | [CONFLICTS_v1.2_phase2.md](conflicts/CONFLICTS_v1.2_phase2.md) | Phase 2 (`intake`, `data-heavy` Worker, Screens 8–9 UI) | **APPROVED** (2026-12-20) | `CONFLICT-08`..`11` approved with **Option A** (CSV BOM Error Report, `SourceScopeDto`, real `REFERENCE` Parquet lookup, offline `.xlsx` via `exceljs`); `INFO-08`..`11` approved. |
+| `v1.3` | [CONFLICTS_v1.3_phase3.md](conflicts/CONFLICTS_v1.3_phase3.md) | Phase 3 (`reconciliation`, `data-heavy` Worker, `httpfs` Diff Query, Screens 9–11 UI) | **APPROVED** (2026-12-20) | `CONFLICT-12`..`15` approved with **Option A** (auto Import CR `DRAFT`, 3-way competing CR conflicts, 8-col Diff Parquet via `httpfs`, additive list endpoints & `@Idempotent`); `INFO-12`..`15` approved. |
+
+---
+
+## Phase 3 Approved Summary (v1.3 — 2026-12-20)
+
+All 4 Phase 3 conflicts & 4 Protected Core notes were approved by Human with **Option A** (full archive in [conflicts/CONFLICTS_v1.3_phase3.md](conflicts/CONFLICTS_v1.3_phase3.md)):
+
+- **CONFLICT-12 — APPROVED (Option A):** Worker auto-creates 1 Import CR (`DRAFT`) via `ChangeManagementFacade` in the same atomic `COMPLETED` transaction when total changes > 0 (no CR when 100% `UNCHANGED`); `resolve-conflicts` requires linked CR in `DRAFT`; Screen 10 shows the auto-created Import CR card.
+- **CONFLICT-13 — APPROVED (Option A):** 3-way competing open CRs (`DRAFT | SUBMITTED | IN_CHANGE_SET`) on same `(dataset_id, base_dataset_version_id)`; `__record__` for DELETE vs UPDATE collisions; `conflict_count` = distinct conflicting records + additive `openConflictCount`/`totalConflictFieldCount`; nullable `resolutionValue` + `SM-1C` re-edit.
+- **CONFLICT-14 — APPROVED (Option A):** Flat 8-column Diff Parquet on MinIO queried statelessly via `DuckDbHttpfsService` (allowlisted filter/sort, max 200/page) and enriched per page from PostgreSQL `reconciliation_conflicts`.
+- **CONFLICT-15 — APPROVED (Option A):** Additive `GET /imports/:batchId/reconciliations` & `GET /datasets/:datasetId/reconciliations`; `@Idempotent({ required: false })` on `POST /imports/:batchId/reconciliations`; trigger & worker `FOR UPDATE` drift guards.
+- **INFO-12..15 — APPROVED:** Additive `@dmgw/shared` contracts; 1-line `'reconciliation'` in `ResourceScopeType`; `IntakeFacade.loadBatchFileIntoDuckDb`, `VersioningFacade.getVersionById`, `ChangeManagementFacade` real Import CR & competing proposal queries; typed comparison + `SRS §6.2` `sourceScope = null` => 0 `DELETE_CANDIDATE`.
 
 ---
 

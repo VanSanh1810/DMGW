@@ -17,7 +17,8 @@ export type ResourceScopeType =
   | 'pipeline'
   | 'changeRequest'
   | 'changeSet'
-  | 'dataBatch';
+  | 'dataBatch'
+  | 'reconciliation';
 
 export interface PermissionRequirement {
   permission: PermissionCode;

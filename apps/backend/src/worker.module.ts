@@ -8,10 +8,13 @@ import { buildBullMqConnectionOptions } from './core/infrastructure/queue/queue.
 import { RedisModule } from './core/infrastructure/redis/redis.module';
 import { S3Module } from './core/infrastructure/s3/s3.module';
 import { AuditFacade } from './modules/audit/facades/audit.facade';
+import { ChangeManagementFacade } from './modules/change-management/facades/change-management.facade';
 import { ConfigFacade } from './modules/config/facades/config.facade';
 import { DatasetFacade } from './modules/dataset/facades/dataset.facade';
 import { IntakeFacade } from './modules/intake/facades/intake.facade';
 import { IntakeWorkerService } from './modules/intake/services/intake-worker.service';
+import { ReconciliationFacade } from './modules/reconciliation/facades/reconciliation.facade';
+import { ReconciliationWorkerService } from './modules/reconciliation/services/reconciliation-worker.service';
 import { VersioningFacade } from './modules/versioning/facades/versioning.facade';
 import { WorkspaceFacade } from './modules/workspace/facades/workspace.facade';
 import {
@@ -50,6 +53,9 @@ import {
     DatasetFacade,
     IntakeFacade,
     IntakeWorkerService,
+    ChangeManagementFacade,
+    ReconciliationFacade,
+    ReconciliationWorkerService,
     DataHeavyProcessor,
     TransformExecProcessor,
     MaintenanceProcessor,

@@ -21,6 +21,7 @@ import {
   type ValidationRunStatus,
   type ValidationTargetType,
 } from '@dmgw/shared';
+import { type DuckDBConnection } from '@duckdb/node-api';
 import { Injectable } from '@nestjs/common';
 import { desc, eq } from 'drizzle-orm';
 import {
@@ -33,6 +34,12 @@ import {
   validationRuns,
 } from '../../../core/infrastructure/database/schema/intake.schema';
 import { DatasetFacade } from '../../dataset/facades/dataset.facade';
+import {
+  CorruptFileError,
+  loadBatchFileIntoDuckDb as parseBatchFileIntoDuckDb,
+} from '../services/intake-file-parser';
+
+export { CorruptFileError };
 
 @Injectable()
 export class IntakeFacade {
@@ -40,6 +47,15 @@ export class IntakeFacade {
     readonly database: DatabaseService,
     private readonly datasetFacade: DatasetFacade,
   ) {}
+
+  loadBatchFileIntoDuckDb(
+    conn: DuckDBConnection,
+    localFilePath: string,
+    fileFormat: FileFormat,
+    jobDir: string,
+  ): Promise<{ fileHeaders: string[]; totalRecords: number }> {
+    return parseBatchFileIntoDuckDb(conn, localFilePath, fileFormat, jobDir);
+  }
 
   async resolveProjectIdForBatch(
     batchId: string,
