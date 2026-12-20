@@ -99,6 +99,44 @@ services:
       exit 0;
       "
 
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: dmgw-docker-socket-proxy
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${DOCKER_PROXY_PORT:-2375}:2375'
+    volumes:
+      - '/var/run/docker.sock:/var/run/docker.sock:ro'
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      PING: 1
+      AUTH: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      EVENTS: 0
+      EXEC: 0
+      GRPC: 0
+      INFO: 0
+      NETWORKS: 0
+      NODES: 0
+      PLUGINS: 0
+      SECRETS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
+      VOLUMES: 0
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:2375/_ping | grep -q OK || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   dmgw_postgres_data:
   dmgw_redis_data:

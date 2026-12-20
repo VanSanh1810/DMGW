@@ -56,7 +56,7 @@ describe('Intake Validation Rules, Error Report CSV & Real REFERENCE Parquet (In
     const mockQueueProducer = {
       enqueueDataHeavy: jest.fn(
         async (_name: string, payload: IntakeJobPayload, opts?: { jobId?: string }) => {
-          const jobId = String(opts?.jobId ?? 'mock-job');
+          const jobId = `${String(opts?.jobId ?? 'mock-job')}-${testDb.dbName}`;
           enqueuedJobs.push({ payload, jobId });
           return jobId;
         },

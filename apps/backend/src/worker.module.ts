@@ -8,6 +8,7 @@ import { IdempotencyService } from './core/infrastructure/idempotency/idempotenc
 import { buildBullMqConnectionOptions } from './core/infrastructure/queue/queue.module';
 import { RedisModule } from './core/infrastructure/redis/redis.module';
 import { S3Module } from './core/infrastructure/s3/s3.module';
+import { SandboxModule } from './core/infrastructure/sandbox/sandbox.module';
 import { AuditFacade } from './modules/audit/facades/audit.facade';
 import { ChangeManagementFacade } from './modules/change-management/facades/change-management.facade';
 import { ChangeManagementWorkerService } from './modules/change-management/services/change-management-worker.service';
@@ -17,6 +18,9 @@ import { DatasetFacade } from './modules/dataset/facades/dataset.facade';
 import { IntakeFacade } from './modules/intake/facades/intake.facade';
 import { IntakeWorkerService } from './modules/intake/services/intake-worker.service';
 import { PipelineFacade } from './modules/pipeline/facades/pipeline.facade';
+import { PipelineWorkerService } from './modules/pipeline/services/pipeline-worker.service';
+import { SandboxReaperService } from './modules/pipeline/services/sandbox-reaper.service';
+import { WorkerTempSweeperService } from './modules/pipeline/services/worker-temp-sweeper.service';
 import { ReconciliationFacade } from './modules/reconciliation/facades/reconciliation.facade';
 import { ReconciliationWorkerService } from './modules/reconciliation/services/reconciliation-worker.service';
 import { VersioningFacade } from './modules/versioning/facades/versioning.facade';
@@ -39,6 +43,7 @@ import {
     RedisModule,
     S3Module,
     DuckDbModule,
+    SandboxModule,
     BullModule.forRootAsync({
       useFactory: () => buildBullMqConnectionOptions(),
     }),
@@ -59,6 +64,9 @@ import {
     IntakeFacade,
     IntakeWorkerService,
     PipelineFacade,
+    PipelineWorkerService,
+    SandboxReaperService,
+    WorkerTempSweeperService,
     ChangeManagementFacade,
     ReconciliationFacade,
     ReconciliationWorkerService,

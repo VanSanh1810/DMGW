@@ -23,6 +23,7 @@ const REQUIRED_CONTAINERS = [
   'dmgw-postgres-test',
   'dmgw-redis',
   'dmgw-minio',
+  'dmgw-docker-socket-proxy',
 ];
 
 const SERVICES = [

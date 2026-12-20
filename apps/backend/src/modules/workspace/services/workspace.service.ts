@@ -41,6 +41,7 @@ export class WorkspaceService {
     private readonly workspaceFacade: WorkspaceFacade,
     private readonly auditFacade: AuditFacade,
     private readonly datasetFacade: DatasetFacade,
+    @Inject(forwardRef(() => PipelineFacade))
     private readonly pipelineFacade: PipelineFacade,
     @Inject(forwardRef(() => IamFacade))
     private readonly iamFacade: IamFacade,

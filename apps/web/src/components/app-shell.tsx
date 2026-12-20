@@ -91,6 +91,9 @@ export function AppShell({
 
   const activeProject = projects.find((p) => p.id === selectedProjectId);
   const activeProjectOrgId = activeProject?.organizationId ?? selectedOrgId;
+  const canReadPipelines =
+    Boolean(selectedProjectId) &&
+    hasProjectPermission(me, selectedProjectId, Permission.PIPELINE_READ, activeProjectOrgId);
   const canReadProjectAudit =
     Boolean(selectedProjectId) &&
     (canReadSystemAudit ||
@@ -120,6 +123,15 @@ export function AppShell({
           label: 'Data Sources',
           testId: 'nav-project-data-sources',
         },
+        ...(canReadPipelines
+          ? [
+              {
+                href: `/projects/${selectedProjectId}/pipelines`,
+                label: 'Pipelines',
+                testId: 'nav-project-pipelines',
+              },
+            ]
+          : []),
         ...(canReadProjectAudit
           ? [
               {

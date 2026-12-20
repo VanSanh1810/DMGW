@@ -20,8 +20,9 @@
  * STRICT FACADE BOUNDARY: Other modules MUST NOT import tables from pipeline.schema.ts directly.
  * All cross-module reads/writes go through PipelineFacade with optional TransactionContext.
  */
+import { PipelineNodeType } from '@dmgw/shared';
 import { Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   DatabaseService,
   type TransactionContext,
@@ -30,7 +31,9 @@ import {
   executionInputs,
   executionOutputs,
   executions,
+  pipelineNodes,
   pipelines,
+  transformationRuns,
 } from '../../../core/infrastructure/database/schema/pipeline.schema';
 
 export interface RawExecutionProvenance {
@@ -100,5 +103,52 @@ export class PipelineFacade {
       executedBy: row.publishedBy,
       executedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     };
+  }
+
+  async resolveProjectIdForPipeline(
+    pipelineId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ projectId: pipelines.projectId })
+      .from(pipelines)
+      .where(eq(pipelines.id, pipelineId))
+      .limit(1);
+    return rows[0]?.projectId ?? null;
+  }
+
+  async resolveProjectIdForTransformerNode(
+    nodeId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ projectId: pipelines.projectId })
+      .from(pipelineNodes)
+      .innerJoin(pipelines, eq(pipelineNodes.pipelineId, pipelines.id))
+      .where(
+        and(
+          eq(pipelineNodes.id, nodeId),
+          eq(pipelineNodes.nodeType, PipelineNodeType.TRANSFORMER_NODE),
+        ),
+      )
+      .limit(1);
+    return rows[0]?.projectId ?? null;
+  }
+
+  async resolveProjectIdForTransformationRun(
+    runId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ projectId: pipelines.projectId })
+      .from(transformationRuns)
+      .innerJoin(pipelineNodes, eq(transformationRuns.transformerNodeId, pipelineNodes.id))
+      .innerJoin(pipelines, eq(pipelineNodes.pipelineId, pipelines.id))
+      .where(eq(transformationRuns.id, runId))
+      .limit(1);
+    return rows[0]?.projectId ?? null;
   }
 }

@@ -16,6 +16,7 @@ import {
   EntityStatus,
   FileFormat,
   ImportMode,
+  LogStreamType,
   MemberStatus,
   RbacScope,
   ReconciliationClassification,
@@ -24,6 +25,8 @@ import {
   RuntimeImageStatus,
   SchemaFieldDataType,
   SchemaVersionStatus,
+  TransformationRunMode,
+  TransformationRunStatus,
   UserStatus,
   ValidationRuleStatus,
   ValidationRuleType,
@@ -1309,4 +1312,181 @@ export interface QueryVersionRowsResponseDto {
   businessKeyColumns: string[];
   columns: string[];
   rows: Array<Record<string, unknown>>;
+}
+
+// --- Phase 6: Transformation Sandbox & Pipeline DTOs ---
+
+export const TRANSFORM_RUN_JOB = 'transformation-run' as const;
+export const SANDBOX_REAPER_JOB = 'sandbox-reaper' as const;
+export const WORKER_TEMP_SWEEP_JOB = 'worker-temp-sweep' as const;
+export const DEFAULT_SANDBOX_IMAGE_TAG = 'dmgw-py-runtime:1.0.0' as const;
+export const DEFAULT_SANDBOX_PYTHON_VERSION = '3.12' as const;
+export const DEFAULT_SANDBOX_ALLOWED_PACKAGES = {
+  pandas: '2.2.3',
+  pyarrow: '18.1.0',
+  numpy: '2.1.3',
+} as const;
+
+export interface TransformRunJobPayload {
+  runId: BigIntId;
+  pipelineId: BigIntId;
+  pipelineVersionId: BigIntId;
+  transformerNodeId: BigIntId;
+  transformationVersionId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  triggeredBy: BigIntId;
+  correlationId?: string | null;
+}
+
+export type TransformationDependencyManifest = Record<string, string>;
+
+export interface TransformationInputContractEntryDto {
+  datasetId: BigIntId;
+  description?: string;
+}
+
+export interface TransformationOutputContractEntryDto {
+  targetDatasetId: BigIntId;
+  expectedSchemaVersionId?: BigIntId | null;
+  description?: string;
+}
+
+export type TransformationInputContract = Record<string, TransformationInputContractEntryDto>;
+export type TransformationOutputContract = Record<string, TransformationOutputContractEntryDto>;
+
+export interface PipelineDto {
+  id: BigIntId;
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  description: string | null;
+  status: EntityStatus;
+  activeVersionId: BigIntId | null;
+  activeVersionNumber?: number | null;
+  transformerCount?: number;
+  createdBy: BigIntId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePipelineRequestDto {
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface UpdatePipelineRequestDto {
+  name?: string;
+  description?: string | null;
+  status?: EntityStatus;
+}
+
+export interface TransformationVersionSummaryDto {
+  id: BigIntId;
+  transformationId: BigIntId;
+  versionNumber: number;
+  runtimeImageId: BigIntId;
+  runtimeImageTag: string;
+  status: EntityStatus;
+  createdBy: BigIntId;
+  createdAt: string;
+}
+
+export interface TransformationVersionDto extends TransformationVersionSummaryDto {
+  sourceCode: string;
+  dependencyManifest: TransformationDependencyManifest;
+  inputContract: TransformationInputContract;
+  outputContract: TransformationOutputContract;
+  createdByName?: string;
+  createdByEmail?: string;
+}
+
+export interface CreateTransformationVersionRequestDto {
+  sourceCode: string;
+  runtimeImageId: BigIntId;
+  dependencyManifest: TransformationDependencyManifest;
+  inputContract: TransformationInputContract;
+  outputContract: TransformationOutputContract;
+}
+
+export interface TransformerNodeDto {
+  id: BigIntId;
+  pipelineId: BigIntId;
+  nodeKey: string;
+  nodeType: 'TRANSFORMER_NODE';
+  name: string;
+  posX: number;
+  posY: number;
+  status: EntityStatus;
+  transformationId: BigIntId;
+  latestVersionId: BigIntId | null;
+  latestVersionNumber?: number | null;
+  latestVersion?: TransformationVersionSummaryDto | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateTransformerNodeRequestDto {
+  nodeKey: string;
+  name: string;
+  posX?: number;
+  posY?: number;
+}
+
+export interface ExecTestTransformationRequestDto {
+  transformationVersionId?: BigIntId;
+  inputVersions: Record<string, BigIntId>;
+  parameters?: Record<string, unknown> | null;
+}
+
+export interface TransformationRunDto {
+  id: BigIntId;
+  pipelineVersionId: BigIntId;
+  transformerNodeId: BigIntId;
+  transformationVersionId: BigIntId;
+  transformationVersionNumber?: number;
+  runMode: TransformationRunMode;
+  status: TransformationRunStatus;
+  inputVersionsSnapshot: Record<string, BigIntId>;
+  parameters: Record<string, unknown> | null;
+  bullmqJobId: string | null;
+  containerId: string | null;
+  errorSummary: string | null;
+  triggeredBy: BigIntId;
+  triggeredByName?: string;
+  queuedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface ExecTestAcceptedResponseDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  run: TransformationRunDto;
+}
+
+export interface TransformationRunLogEntryDto {
+  id: BigIntId;
+  transformationRunId: BigIntId;
+  seqOffset: number;
+  streamType: LogStreamType;
+  content: string;
+  createdAt: string;
+}
+
+export interface TransformationRunLogsResponseDto {
+  runId: BigIntId;
+  status: TransformationRunStatus;
+  afterOffset: number;
+  nextOffset: number;
+  hasMore: boolean;
+  entries: TransformationRunLogEntryDto[];
+}
+
+export interface CancelTransformationRunResponseDto {
+  run: TransformationRunDto;
 }

@@ -21,6 +21,7 @@
     "dev:api": "pnpm --filter @dmgw/backend dev:api",
     "dev:worker": "pnpm --filter @dmgw/backend dev:worker",
     "dev:web": "pnpm --filter @dmgw/web dev",
+    "sandbox:build": "node scripts/sandbox-build.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md}\" --ignore-path .prettierignore",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,md}\" --ignore-path .prettierignore"
   },

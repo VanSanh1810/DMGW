@@ -12,6 +12,10 @@ import {
   QueueName,
   RECONCILIATION_RUN_JOB,
   type ReconciliationJobPayload,
+  SANDBOX_REAPER_JOB,
+  TRANSFORM_RUN_JOB,
+  type TransformRunJobPayload,
+  WORKER_TEMP_SWEEP_JOB,
   ZOMBIE_LOCK_RESCUE_JOB,
 } from '@dmgw/shared';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
@@ -26,6 +30,9 @@ import { ArtifactCleanupService } from '../core/infrastructure/s3/artifact-clean
 import { ChangeManagementWorkerService } from '../modules/change-management/services/change-management-worker.service';
 import { ZombieLockRescueService } from '../modules/change-management/services/zombie-lock-rescue.service';
 import { IntakeWorkerService } from '../modules/intake/services/intake-worker.service';
+import { PipelineWorkerService } from '../modules/pipeline/services/pipeline-worker.service';
+import { SandboxReaperService } from '../modules/pipeline/services/sandbox-reaper.service';
+import { WorkerTempSweeperService } from '../modules/pipeline/services/worker-temp-sweeper.service';
 import { ReconciliationWorkerService } from '../modules/reconciliation/services/reconciliation-worker.service';
 
 @Processor(QueueName.DATA_HEAVY, {
@@ -104,7 +111,10 @@ export class DataHeavyProcessor extends WorkerHost {
 
 @Processor(QueueName.TRANSFORM_EXEC, { concurrency: 2 })
 export class TransformExecProcessor extends WorkerHost {
-  constructor(private readonly logger: JsonLoggerService) {
+  constructor(
+    private readonly pipelineWorkerService: PipelineWorkerService,
+    private readonly logger: JsonLoggerService,
+  ) {
     super();
   }
 
@@ -113,7 +123,17 @@ export class TransformExecProcessor extends WorkerHost {
       JSON.stringify({ queue: QueueName.TRANSFORM_EXEC, jobId: job.id, name: job.name }),
       'TransformExecProcessor',
     );
-    return { status: 'SANDBOX_DEFERRED_TO_PHASE_6', name: job.name };
+    if (job.name === TRANSFORM_RUN_JOB) {
+      const payload = job.data as TransformRunJobPayload;
+      const maxAttempts =
+        typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 2;
+      return this.pipelineWorkerService.processTransformationRun(payload, {
+        jobId: String(job.id ?? payload.runId),
+        attemptsMade: job.attemptsMade,
+        maxAttempts,
+      });
+    }
+    return { status: 'UNHANDLED_JOB_TYPE', name: job.name };
   }
 }
 
@@ -123,6 +143,8 @@ export class MaintenanceProcessor extends WorkerHost {
     private readonly zombieLockRescueService: ZombieLockRescueService,
     private readonly artifactCleanupService: ArtifactCleanupService,
     private readonly idempotencyService: IdempotencyService,
+    private readonly sandboxReaperService: SandboxReaperService,
+    private readonly workerTempSweeperService: WorkerTempSweeperService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -142,6 +164,12 @@ export class MaintenanceProcessor extends WorkerHost {
     if (job.name === IDEMPOTENCY_CLEANUP_JOB) {
       return { cleanedCount: await this.idempotencyService.cleanupExpiredKeys() };
     }
+    if (job.name === SANDBOX_REAPER_JOB) {
+      return this.sandboxReaperService.reapExpiredContainers();
+    }
+    if (job.name === WORKER_TEMP_SWEEP_JOB) {
+      return this.workerTempSweeperService.sweepOrphanedTempDirs();
+    }
     return { status: 'OK', name: job.name };
   }
 }
@@ -157,11 +185,21 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
     private readonly redis: RedisService,
     @InjectQueue(QueueName.MAINTENANCE)
     private readonly maintenanceQueue: Queue,
+    private readonly workerTempSweeperService: WorkerTempSweeperService,
     private readonly logger: JsonLoggerService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     await this.beat();
+    void this.workerTempSweeperService.sweepOrphanedTempDirs().catch((err) => {
+      this.logger.warn(
+        JSON.stringify({
+          event: 'STARTUP_TEMP_SWEEP_FAILED',
+          message: err instanceof Error ? err.message : String(err),
+        }),
+        'WorkerHeartbeatService',
+      );
+    });
     await this.maintenanceQueue.upsertJobScheduler(
       'schedule:zombie-lock-rescue',
       { every: 60_000 },
@@ -176,6 +214,16 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
       'schedule:idempotency-cleanup',
       { every: 3_600_000 },
       { name: IDEMPOTENCY_CLEANUP_JOB, data: {} },
+    );
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:sandbox-reaper',
+      { every: 300_000 },
+      { name: SANDBOX_REAPER_JOB, data: {} },
+    );
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:worker-temp-sweep',
+      { every: 900_000 },
+      { name: WORKER_TEMP_SWEEP_JOB, data: {} },
     );
     this.timer = setInterval(() => {
       void this.beat();

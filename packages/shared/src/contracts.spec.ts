@@ -11,21 +11,45 @@ import {
   ChangeSetMemberStatus,
   ChangeSetStatus,
   DEFAULT_ROLE_DEFINITIONS,
+  DEFAULT_SANDBOX_ALLOWED_PACKAGES,
+  DEFAULT_SANDBOX_IMAGE_TAG,
+  DEFAULT_SANDBOX_PYTHON_VERSION,
   DEFAULT_SYSTEM_CONFIGS,
   DataBatchStatus,
   DatasetVersionOperationType,
   DatasetVersionStatus,
   DeleteCandidateDecision,
+  EntityStatus,
   FileFormat,
   IDEMPOTENCY_CLEANUP_JOB,
   INTAKE_PROCESS_BATCH_JOB,
+  LogStreamType,
+  SANDBOX_REAPER_JOB,
+  TRANSFORM_RUN_JOB,
+  TransformationRunMode,
+  TransformationRunStatus,
+  WORKER_TEMP_SWEEP_JOB,
   type AuditEventDto,
   type AuditEventListQueryDto,
+  type CancelTransformationRunResponseDto,
+  type CreatePipelineRequestDto,
+  type CreateTransformationVersionRequestDto,
+  type CreateTransformerNodeRequestDto,
   type DatasetVersionChangesDto,
   type DatasetVersionDetailDto,
   type DatasetVersionDto,
+  type ExecTestAcceptedResponseDto,
+  type ExecTestTransformationRequestDto,
+  type PipelineDto,
   type QueryVersionRowsRequestDto,
   type QueryVersionRowsResponseDto,
+  type TransformRunJobPayload,
+  type TransformationRunDto,
+  type TransformationRunLogEntryDto,
+  type TransformationRunLogsResponseDto,
+  type TransformationVersionDto,
+  type TransformerNodeDto,
+  type UpdatePipelineRequestDto,
   ImportMode,
   PERMISSION_CATALOG,
   Permission,
@@ -242,5 +266,143 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
     expect(rowResp.rows).toHaveLength(1);
     expect(changes.schemaChangedFromParent).toBe(false);
     expect(detailCheck.parentVersion).toBeNull();
+  });
+
+  it('exports Phase 6 sandbox job constants, runtime defaults, and transformation DTO shapes', () => {
+    expect(TRANSFORM_RUN_JOB).toBe('transformation-run');
+    expect(SANDBOX_REAPER_JOB).toBe('sandbox-reaper');
+    expect(WORKER_TEMP_SWEEP_JOB).toBe('worker-temp-sweep');
+    expect(DEFAULT_SANDBOX_IMAGE_TAG).toBe('dmgw-py-runtime:1.0.0');
+    expect(DEFAULT_SANDBOX_PYTHON_VERSION).toBe('3.12');
+    expect(DEFAULT_SANDBOX_ALLOWED_PACKAGES).toEqual({
+      pandas: '2.2.3',
+      pyarrow: '18.1.0',
+      numpy: '2.1.3',
+    });
+    expect(TransformationRunStatus.SUCCESS).toBe('SUCCESS');
+
+    const payload: TransformRunJobPayload = {
+      runId: '100',
+      pipelineId: '1',
+      pipelineVersionId: '2',
+      transformerNodeId: '3',
+      transformationVersionId: '4',
+      projectId: '5',
+      organizationId: '6',
+      triggeredBy: '7',
+      correlationId: 'corr-1',
+    };
+    const createPipeline: CreatePipelineRequestDto = {
+      projectId: '5',
+      code: 'ETL_1',
+      name: 'ETL Pipeline',
+    };
+    const updatePipeline: UpdatePipelineRequestDto = { name: 'ETL v2' };
+    const pipeline: PipelineDto = {
+      id: '1',
+      projectId: '5',
+      code: 'ETL_1',
+      name: 'ETL Pipeline',
+      description: null,
+      status: EntityStatus.ACTIVE,
+      activeVersionId: '2',
+      createdBy: '7',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const createNode: CreateTransformerNodeRequestDto = { nodeKey: 'clean_1', name: 'Clean' };
+    const node: TransformerNodeDto = {
+      id: '3',
+      pipelineId: '1',
+      nodeKey: 'clean_1',
+      nodeType: 'TRANSFORMER_NODE',
+      name: 'Clean',
+      posX: 0,
+      posY: 0,
+      status: EntityStatus.ACTIVE,
+      transformationId: '9',
+      latestVersionId: '4',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const createVer: CreateTransformationVersionRequestDto = {
+      sourceCode: 'def transform(inputs, params): return {}',
+      runtimeImageId: '1',
+      dependencyManifest: { pandas: '2.2.3' },
+      inputContract: { raw: { datasetId: '10' } },
+      outputContract: { clean: { targetDatasetId: '11' } },
+    };
+    const ver: TransformationVersionDto = {
+      id: '4',
+      transformationId: '9',
+      versionNumber: 1,
+      runtimeImageId: '1',
+      runtimeImageTag: DEFAULT_SANDBOX_IMAGE_TAG,
+      status: EntityStatus.ACTIVE,
+      sourceCode: createVer.sourceCode,
+      dependencyManifest: createVer.dependencyManifest,
+      inputContract: createVer.inputContract,
+      outputContract: createVer.outputContract,
+      createdBy: '7',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const execReq: ExecTestTransformationRequestDto = {
+      transformationVersionId: '4',
+      inputVersions: { raw: '100' },
+      parameters: { limit: 10 },
+    };
+    const run: TransformationRunDto = {
+      id: '100',
+      pipelineVersionId: '2',
+      transformerNodeId: '3',
+      transformationVersionId: '4',
+      runMode: TransformationRunMode.EXEC_TEST,
+      status: TransformationRunStatus.QUEUED,
+      inputVersionsSnapshot: { raw: '100' },
+      parameters: { limit: 10 },
+      bullmqJobId: 'job-1',
+      containerId: null,
+      errorSummary: null,
+      triggeredBy: '7',
+      queuedAt: '2026-01-01T00:00:00.000Z',
+      startedAt: null,
+      completedAt: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const accepted: ExecTestAcceptedResponseDto = {
+      jobId: 'job-1',
+      resourceId: run.id,
+      status: 'QUEUED',
+      run,
+    };
+    const logEntry: TransformationRunLogEntryDto = {
+      id: '1',
+      transformationRunId: run.id,
+      seqOffset: 1,
+      streamType: LogStreamType.STDOUT,
+      content: 'ok\n',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const logsResp: TransformationRunLogsResponseDto = {
+      runId: run.id,
+      status: TransformationRunStatus.RUNNING,
+      afterOffset: 0,
+      nextOffset: 1,
+      hasMore: false,
+      entries: [logEntry],
+    };
+    const cancelResp: CancelTransformationRunResponseDto = { run };
+
+    expect(payload.runId).toBe('100');
+    expect(createPipeline.code).toBe('ETL_1');
+    expect(updatePipeline.name).toBe('ETL v2');
+    expect(pipeline.id).toBe('1');
+    expect(createNode.nodeKey).toBe('clean_1');
+    expect(node.nodeType).toBe('TRANSFORMER_NODE');
+    expect(ver.runtimeImageTag).toBe(DEFAULT_SANDBOX_IMAGE_TAG);
+    expect(execReq.inputVersions.raw).toBe('100');
+    expect(accepted.status).toBe('QUEUED');
+    expect(logsResp.entries).toHaveLength(1);
+    expect(cancelResp.run.id).toBe('100');
   });
 });

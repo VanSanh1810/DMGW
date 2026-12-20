@@ -1,8 +1,11 @@
 import {
   DEFAULT_ROLE_DEFINITIONS,
+  DEFAULT_SANDBOX_ALLOWED_PACKAGES,
+  DEFAULT_SANDBOX_PYTHON_VERSION,
   DEFAULT_SYSTEM_CONFIGS,
   PERMISSION_CATALOG,
   RoleCode,
+  RuntimeImageStatus,
   UserStatus,
 } from '@dmgw/shared';
 import * as bcrypt from 'bcryptjs';
@@ -23,6 +26,7 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<{
   permissionsCount: number;
   rolesCount: number;
   systemConfigsCount: number;
+  runtimeImagesCount: number;
   bootstrapAdminId: string;
 }> {
   const env = getEnv();
@@ -160,6 +164,34 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<{
         })
         .onConflictDoNothing();
 
+      // 6. Seed default curated runtime_images record idempotently (preserve admin edits)
+      const defaultImageTag = env.SANDBOX_DEFAULT_IMAGE_TAG;
+      const existingImage = await tx
+        .select({ id: schema.runtimeImages.id })
+        .from(schema.runtimeImages)
+        .where(eq(schema.runtimeImages.imageTag, defaultImageTag))
+        .limit(1);
+
+      if (existingImage.length === 0) {
+        const existingDefault = await tx
+          .select({ id: schema.runtimeImages.id })
+          .from(schema.runtimeImages)
+          .where(eq(schema.runtimeImages.isDefault, true))
+          .limit(1);
+
+        await tx
+          .insert(schema.runtimeImages)
+          .values({
+            imageTag: defaultImageTag,
+            pythonVersion: DEFAULT_SANDBOX_PYTHON_VERSION,
+            allowedPackages: { ...DEFAULT_SANDBOX_ALLOWED_PACKAGES },
+            status: RuntimeImageStatus.ACTIVE,
+            isDefault: existingDefault.length === 0,
+            createdBy: bootstrapAdminId,
+          })
+          .onConflictDoNothing();
+      }
+
       // Ensure bootstrap admin remains ACTIVE if re-seeded cleanly (do not alter existing users unnecessarily)
       const [permCount] = await tx
         .select({ count: sql<number>`count(*)::int` })
@@ -171,11 +203,15 @@ export async function seedDatabase(options: SeedOptions = {}): Promise<{
       const [configCount] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(schema.systemConfigs);
+      const [runtimeImagesCount] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(schema.runtimeImages);
 
       return {
         permissionsCount: permCount?.count ?? 0,
         rolesCount: roleCount?.count ?? 0,
         systemConfigsCount: configCount?.count ?? 0,
+        runtimeImagesCount: runtimeImagesCount?.count ?? 0,
         bootstrapAdminId,
       };
     });

@@ -15,6 +15,8 @@ export type ResourceScopeType =
   | 'schemaVersion'
   | 'validationRule'
   | 'pipeline'
+  | 'transformerNode'
+  | 'transformationRun'
   | 'changeRequest'
   | 'changeSet'
   | 'dataBatch'

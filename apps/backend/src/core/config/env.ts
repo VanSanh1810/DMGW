@@ -45,6 +45,13 @@ export const envSchema = z.object({
 
   DUCKDB_WORKER_MEMORY_LIMIT: z.string().min(1).default('1GB'),
   WORKER_HEALTH_KEY: z.string().min(1).default('dmgw:worker:health'),
+
+  DOCKER_PROXY_URL: z.string().url().default('http://127.0.0.1:2375'),
+  DOCKER_PROXY_PORT: z.coerce.number().int().min(1).max(65535).default(2375),
+  SANDBOX_WORK_DIR: z.string().optional().default(''),
+  SANDBOX_DOCKER_MOUNT_PREFIX: z.string().optional().default(''),
+  SANDBOX_DEFAULT_IMAGE_TAG: z.string().min(1).default('dmgw-py-runtime:1.0.0'),
+  SANDBOX_PIDS_LIMIT: z.coerce.number().int().min(16).max(4096).default(128),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

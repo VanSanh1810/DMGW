@@ -89,6 +89,7 @@ export default function ProjectDetailPage() {
     Permission.PROJECT_CONFIG_UPDATE,
     orgId,
   );
+  const canReadPipelines = hasProjectPermission(me, projectId, Permission.PIPELINE_READ, orgId);
   const canReadAudit =
     hasSystemPermission(me, Permission.AUDIT_READ_SYSTEM) ||
     hasOrgPermission(me, orgId, Permission.AUDIT_READ_ORG) ||
@@ -240,6 +241,15 @@ export default function ProjectDetailPage() {
                 >
                   Data Sources
                 </Link>
+                {canReadPipelines && (
+                  <Link
+                    href={`/projects/${projectId}/pipelines`}
+                    data-testid="link-project-pipelines"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Pipelines ({project.pipelineCount ?? 0})
+                  </Link>
+                )}
                 {canReadAudit && (
                   <Link
                     href={`/projects/${projectId}/audit`}

@@ -58,7 +58,7 @@ describe('Intake Pipeline End-to-End (CSV, XLSX, Warning-only, Corrupt XLSX, Wor
       enqueueDataHeavy: jest.fn(
         async (name: string, payload: IntakeJobPayload, opts?: Record<string, unknown>) => {
           enqueuedJobs.push({ name, payload, opts });
-          return String(opts?.jobId ?? 'mock-job');
+          return `${String(opts?.jobId ?? 'mock-job')}-${testDb.dbName}`;
         },
       ),
       enqueueTransformExec: jest.fn(async () => 'mock-tx'),
