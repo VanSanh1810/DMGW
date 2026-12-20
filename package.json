@@ -16,6 +16,8 @@
     "test:e2e": "pnpm --filter @dmgw/e2e test:e2e",
     "db:migrate": "pnpm --filter @dmgw/backend db:migrate",
     "db:seed": "pnpm --filter @dmgw/backend db:seed",
+    "dev": "node scripts/dev.mjs",
+    "dev:down": "docker compose -f docker-compose.dev.yml down",
     "dev:api": "pnpm --filter @dmgw/backend dev:api",
     "dev:worker": "pnpm --filter @dmgw/backend dev:worker",
     "dev:web": "pnpm --filter @dmgw/web dev",
