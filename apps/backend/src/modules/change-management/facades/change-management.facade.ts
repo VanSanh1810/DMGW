@@ -22,7 +22,7 @@ import {
   type ImportChangeRequestSummaryDto,
 } from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
@@ -206,6 +206,181 @@ export class ChangeManagementFacade {
               status: ChangeSetStatus.UNAVAILABLE,
               unavailableReason: reason,
               unavailableBySchemaVersionId: params.newSchemaVersionId,
+              triggeredByActorId: params.actorId,
+            },
+            correlationId: params.correlationId ?? null,
+          },
+          tx,
+        );
+      }
+    }
+
+    return {
+      unavailableChangeRequestCount: openCrs.length,
+      unavailableChangeSetCount: openCss.length,
+    };
+  }
+
+  async getDatasetIdForChangeRequest(
+    crId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ datasetId: changeRequests.datasetId })
+      .from(changeRequests)
+      .where(eq(changeRequests.id, crId))
+      .limit(1);
+    return rows[0]?.datasetId ?? null;
+  }
+
+  async getDatasetIdForChangeSet(
+    csId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ datasetId: changeSets.datasetId })
+      .from(changeSets)
+      .where(eq(changeSets.id, csId))
+      .limit(1);
+    return rows[0]?.datasetId ?? null;
+  }
+
+  async markOpenItemsUnavailableByVersionChange(
+    params: {
+      datasetId: string;
+      organizationId: string | null;
+      projectId: string;
+      newVersionId: string;
+      excludeChangeRequestIds?: string[];
+      excludeChangeSetId?: string | null;
+      actorId: string;
+      systemActorName: string;
+      correlationId?: string | null;
+    },
+    tx: TransactionContext,
+  ): Promise<{ unavailableChangeRequestCount: number; unavailableChangeSetCount: number }> {
+    const now = new Date();
+    const reason = 'NEW_DATASET_VERSION_PUBLISHED';
+
+    const crConditions = [
+      eq(changeRequests.datasetId, params.datasetId),
+      inArray(changeRequests.status, [...OPEN_CR_STATUSES]),
+    ];
+    if (params.excludeChangeRequestIds && params.excludeChangeRequestIds.length > 0) {
+      crConditions.push(notInArray(changeRequests.id, params.excludeChangeRequestIds));
+    }
+
+    const openCrs = await tx.db
+      .select({
+        id: changeRequests.id,
+        status: changeRequests.status,
+        baseDatasetVersionId: changeRequests.baseDatasetVersionId,
+      })
+      .from(changeRequests)
+      .where(and(...crConditions));
+
+    if (openCrs.length > 0) {
+      await tx.db
+        .update(changeRequests)
+        .set({
+          status: ChangeRequestStatus.UNAVAILABLE,
+          unavailableReason: reason,
+          unavailableAt: now,
+          unavailableByVersionId: params.newVersionId,
+          unavailableBySchemaVersionId: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            inArray(
+              changeRequests.id,
+              openCrs.map((c) => c.id),
+            ),
+            inArray(changeRequests.status, [...OPEN_CR_STATUSES]),
+          ),
+        );
+
+      for (const cr of openCrs) {
+        await this.auditFacade.recordEvent(
+          {
+            organizationId: params.organizationId,
+            projectId: params.projectId,
+            actorType: AuditActorType.SYSTEM,
+            actorId: null,
+            systemActorName: params.systemActorName,
+            action: 'CR_MARKED_UNAVAILABLE',
+            resourceType: 'change_request',
+            resourceId: cr.id,
+            beforeValue: { status: cr.status, baseDatasetVersionId: cr.baseDatasetVersionId },
+            afterValue: {
+              status: ChangeRequestStatus.UNAVAILABLE,
+              unavailableReason: reason,
+              unavailableByVersionId: params.newVersionId,
+              triggeredByActorId: params.actorId,
+            },
+            correlationId: params.correlationId ?? null,
+          },
+          tx,
+        );
+      }
+    }
+
+    const csConditions = [
+      eq(changeSets.datasetId, params.datasetId),
+      inArray(changeSets.status, [...OPEN_CS_STATUSES]),
+    ];
+    if (params.excludeChangeSetId) {
+      csConditions.push(ne(changeSets.id, params.excludeChangeSetId));
+    }
+
+    const openCss = await tx.db
+      .select({
+        id: changeSets.id,
+        status: changeSets.status,
+        baseDatasetVersionId: changeSets.baseDatasetVersionId,
+      })
+      .from(changeSets)
+      .where(and(...csConditions));
+
+    if (openCss.length > 0) {
+      await tx.db
+        .update(changeSets)
+        .set({
+          status: ChangeSetStatus.UNAVAILABLE,
+          unavailableReason: reason,
+          unavailableAt: now,
+          unavailableByVersionId: params.newVersionId,
+          unavailableBySchemaVersionId: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            inArray(
+              changeSets.id,
+              openCss.map((c) => c.id),
+            ),
+            inArray(changeSets.status, [...OPEN_CS_STATUSES]),
+          ),
+        );
+
+      for (const cs of openCss) {
+        await this.auditFacade.recordEvent(
+          {
+            organizationId: params.organizationId,
+            projectId: params.projectId,
+            actorType: AuditActorType.SYSTEM,
+            actorId: null,
+            systemActorName: params.systemActorName,
+            action: 'CS_MARKED_UNAVAILABLE',
+            resourceType: 'change_set',
+            resourceId: cs.id,
+            beforeValue: { status: cs.status, baseDatasetVersionId: cs.baseDatasetVersionId },
+            afterValue: {
+              status: ChangeSetStatus.UNAVAILABLE,
+              unavailableReason: reason,
+              unavailableByVersionId: params.newVersionId,
               triggeredByActorId: params.actorId,
             },
             correlationId: params.correlationId ?? null,

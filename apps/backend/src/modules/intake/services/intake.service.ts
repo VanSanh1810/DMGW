@@ -19,7 +19,7 @@ import {
   SystemConfigKey,
   type ValidationRunDto,
 } from '@dmgw/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, forwardRef } from '@nestjs/common';
 import { type SQL, and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import { DatabaseService } from '../../../core/infrastructure/database/database.service';
@@ -42,8 +42,10 @@ export class IntakeService {
   constructor(
     private readonly database: DatabaseService,
     private readonly intakeFacade: IntakeFacade,
+    @Inject(forwardRef(() => DatasetFacade))
     private readonly datasetFacade: DatasetFacade,
     private readonly configFacade: ConfigFacade,
+    @Inject(forwardRef(() => WorkspaceFacade))
     private readonly workspaceFacade: WorkspaceFacade,
     private readonly auditFacade: AuditFacade,
     private readonly s3Service: S3Service,

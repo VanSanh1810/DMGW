@@ -1,7 +1,19 @@
 import {
+  ARTIFACT_CLEANUP_SWEEP_JOB,
+  ApprovalDecision,
+  ApprovalTargetType,
+  CR_APPLY_JOB,
+  CS_APPLY_JOB,
+  CS_VALIDATE_JOB,
+  ChangeItemType,
+  ChangeRequestSourceType,
+  ChangeRequestStatus,
+  ChangeSetMemberStatus,
+  ChangeSetStatus,
   DEFAULT_ROLE_DEFINITIONS,
   DEFAULT_SYSTEM_CONFIGS,
   DataBatchStatus,
+  DeleteCandidateDecision,
   FileFormat,
   INTAKE_PROCESS_BATCH_JOB,
   ImportMode,
@@ -15,6 +27,7 @@ import {
   RoleCode,
   SchemaFieldDataType,
   ValidationRuleType,
+  ZOMBIE_LOCK_RESCUE_JOB,
 } from './index';
 
 describe('@dmgw/shared RBAC & Config baseline contracts', () => {
@@ -105,5 +118,43 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
       'INVALID',
     ]);
     expect(Object.values(ReconciliationConflictStatus)).toEqual(['OPEN', 'RESOLVED']);
+  });
+
+  it('exports Phase 4 change-management job constants and enums', () => {
+    expect(CS_VALIDATE_JOB).toBe('change-set-validate');
+    expect(CR_APPLY_JOB).toBe('change-request-apply');
+    expect(CS_APPLY_JOB).toBe('change-set-apply');
+    expect(ZOMBIE_LOCK_RESCUE_JOB).toBe('zombie-lock-rescue');
+    expect(ARTIFACT_CLEANUP_SWEEP_JOB).toBe('artifact-cleanup-sweep');
+    expect(Object.values(ChangeRequestSourceType)).toEqual(['IMPORT', 'MANUAL']);
+    expect(Object.values(ChangeRequestStatus)).toEqual([
+      'DRAFT',
+      'SUBMITTED',
+      'IN_CHANGE_SET',
+      'APPLYING',
+      'APPLIED',
+      'REJECTED',
+      'UNAVAILABLE',
+      'CANCELLED',
+    ]);
+    expect(Object.values(ChangeItemType)).toEqual(['INSERT', 'UPDATE', 'DELETE']);
+    expect(Object.values(DeleteCandidateDecision)).toEqual(['CONFIRM_DELETE', 'KEEP']);
+    expect(Object.values(ChangeSetStatus)).toEqual([
+      'DRAFT',
+      'PENDING',
+      'VALIDATING',
+      'READY_FOR_APPROVAL',
+      'APPLYING',
+      'APPLIED',
+      'REJECTED',
+      'UNAVAILABLE',
+    ]);
+    expect(Object.values(ChangeSetMemberStatus)).toEqual(['ACTIVE', 'REMOVED', 'REJECTED']);
+    expect(Object.values(ApprovalTargetType)).toEqual([
+      'CHANGE_REQUEST',
+      'CHANGE_SET',
+      'CHANGE_SET_MEMBER',
+    ]);
+    expect(Object.values(ApprovalDecision)).toEqual(['APPROVED', 'REJECTED']);
   });
 });

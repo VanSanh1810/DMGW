@@ -26,7 +26,11 @@ import {
   DatabaseService,
   type TransactionContext,
 } from '../../../core/infrastructure/database/database.service';
-import { pipelines } from '../../../core/infrastructure/database/schema/pipeline.schema';
+import {
+  executionInputs,
+  executionOutputs,
+  pipelines,
+} from '../../../core/infrastructure/database/schema/pipeline.schema';
 
 @Injectable()
 export class PipelineFacade {
@@ -39,5 +43,21 @@ export class PipelineFacade {
       .from(pipelines)
       .where(eq(pipelines.projectId, projectId));
     return rows[0]?.count ?? 0;
+  }
+
+  async findDirectDownstreamOutputVersionIds(
+    supersededInputVersionId: string,
+    tx?: TransactionContext,
+  ): Promise<string[]> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .selectDistinct({ datasetVersionId: executionOutputs.datasetVersionId })
+      .from(executionInputs)
+      .innerJoin(
+        executionOutputs,
+        eq(executionInputs.executionId, executionOutputs.executionId),
+      )
+      .where(eq(executionInputs.datasetVersionId, supersededInputVersionId));
+    return rows.map((r) => r.datasetVersionId);
   }
 }

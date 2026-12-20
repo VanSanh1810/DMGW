@@ -13,17 +13,19 @@ import {
   type DataBatchDto,
   type DataBatchProfileDto,
   type DataBatchStatus,
+  ErrorCode,
   type FileFormat,
   type ImportMode,
   type SourceScopeDto,
   type ValidationErrorSummaryDto,
   type ValidationRunDto,
-  type ValidationRunStatus,
-  type ValidationTargetType,
+  ValidationRunStatus,
+  ValidationTargetType,
 } from '@dmgw/shared';
 import { type DuckDBConnection } from '@duckdb/node-api';
-import { Injectable } from '@nestjs/common';
-import { desc, eq } from 'drizzle-orm';
+import { HttpStatus, Inject, Injectable, forwardRef } from '@nestjs/common';
+import { desc, eq, inArray } from 'drizzle-orm';
+import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
   type TransactionContext,
@@ -38,13 +40,19 @@ import {
   CorruptFileError,
   loadBatchFileIntoDuckDb as parseBatchFileIntoDuckDb,
 } from '../services/intake-file-parser';
+import {
+  type ValidationFinding,
+  validateBatchInDuckDb,
+  writeErrorReportCsv,
+} from '../services/intake-validator';
 
-export { CorruptFileError };
+export { CorruptFileError, type ValidationFinding };
 
 @Injectable()
 export class IntakeFacade {
   constructor(
     readonly database: DatabaseService,
+    @Inject(forwardRef(() => DatasetFacade))
     private readonly datasetFacade: DatasetFacade,
   ) {}
 
@@ -136,6 +144,125 @@ export class IntakeFacade {
       run: this.toValidationRunDto(row),
       errorReportS3Key: row.errorReportS3Key,
     };
+  }
+
+  async createChangeSetValidationRun(
+    params: { datasetId: string; schemaVersionId: string; changeSetId: string },
+    tx: TransactionContext,
+  ): Promise<ValidationRunDto> {
+    const [inserted] = await tx.db
+      .insert(validationRuns)
+      .values({
+        datasetId: params.datasetId,
+        schemaVersionId: params.schemaVersionId,
+        targetType: ValidationTargetType.CHANGE_SET,
+        dataBatchId: null,
+        changeSetId: params.changeSetId,
+        status: ValidationRunStatus.QUEUED,
+        errorCount: 0,
+      })
+      .returning();
+
+    if (!inserted) {
+      throw new AppError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Failed to create change set validation run.',
+      );
+    }
+
+    return this.toValidationRunDto(inserted);
+  }
+
+  async updateValidationRun(
+    params: {
+      validationRunId: string;
+      status: ValidationRunStatus;
+      errorCount?: number;
+      errorSummary?: ValidationErrorSummaryDto | null;
+      errorReportS3Key?: string | null;
+      executedAt?: Date;
+      completedAt?: Date | null;
+    },
+    tx?: TransactionContext,
+  ): Promise<ValidationRunDto> {
+    const db = this.database.executor(tx);
+    const patch: Partial<typeof validationRuns.$inferInsert> = {
+      status: params.status,
+    };
+    if (params.errorCount !== undefined) patch.errorCount = params.errorCount;
+    if (params.errorSummary !== undefined) patch.errorSummary = params.errorSummary;
+    if (params.errorReportS3Key !== undefined) patch.errorReportS3Key = params.errorReportS3Key;
+    if (params.executedAt !== undefined) patch.executedAt = params.executedAt;
+    if (params.completedAt !== undefined) patch.completedAt = params.completedAt;
+
+    const [updated] = await db
+      .update(validationRuns)
+      .set(patch)
+      .where(eq(validationRuns.id, params.validationRunId))
+      .returning();
+
+    if (!updated) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+        `Validation run '${params.validationRunId}' not found.`,
+      );
+    }
+
+    return this.toValidationRunDto(updated);
+  }
+
+  async getValidationRunById(
+    validationRunId: string,
+    tx?: TransactionContext,
+  ): Promise<{ run: ValidationRunDto; errorReportS3Key: string | null } | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(validationRuns)
+      .where(eq(validationRuns.id, validationRunId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      run: this.toValidationRunDto(row),
+      errorReportS3Key: row.errorReportS3Key,
+    };
+  }
+
+  async getValidationRunsByIds(
+    validationRunIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, ValidationRunDto>> {
+    const result = new Map<string, ValidationRunDto>();
+    if (validationRunIds.length === 0) return result;
+
+    const uniqueIds = Array.from(new Set(validationRunIds));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(validationRuns)
+      .where(inArray(validationRuns.id, uniqueIds));
+
+    for (const row of rows) {
+      result.set(row.id, this.toValidationRunDto(row));
+    }
+
+    return result;
+  }
+
+  validateDuckDbRawBatchTable(
+    params: Parameters<typeof validateBatchInDuckDb>[0],
+  ): ReturnType<typeof validateBatchInDuckDb> {
+    return validateBatchInDuckDb(params);
+  }
+
+  writeValidationErrorReportCsv(
+    filePath: string,
+    findings: ValidationFinding[],
+  ): Promise<void> {
+    return writeErrorReportCsv(filePath, findings);
   }
 
   toBatchDto(

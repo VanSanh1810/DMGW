@@ -27,6 +27,18 @@ export default function DatasetDetailPage() {
   const canViewImports =
     hasProjectPermission(me, projectId, Permission.INTAKE_READ, project?.organizationId) ||
     hasProjectPermission(me, projectId, Permission.INTAKE_UPLOAD, project?.organizationId);
+  const canViewChangeRequests = hasProjectPermission(
+    me,
+    projectId,
+    Permission.CR_READ,
+    project?.organizationId,
+  );
+  const canViewChangeSets = hasProjectPermission(
+    me,
+    projectId,
+    Permission.CS_READ,
+    project?.organizationId,
+  );
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -99,6 +111,24 @@ export default function DatasetDetailPage() {
                 className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
               >
                 Data Intake / Imports
+              </Link>
+            )}
+            {canViewChangeRequests && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/change-requests`}
+                data-testid="manage-change-requests-link"
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Change Requests
+              </Link>
+            )}
+            {canViewChangeSets && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/change-sets`}
+                data-testid="manage-change-sets-link"
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Change Sets
               </Link>
             )}
             <Link

@@ -8,7 +8,7 @@ import { WorkspaceFacade } from './facades/workspace.facade';
 import { WorkspaceService } from './services/workspace.service';
 
 @Module({
-  imports: [forwardRef(() => IamModule), DatasetModule, PipelineModule],
+  imports: [forwardRef(() => IamModule), forwardRef(() => DatasetModule), PipelineModule],
   controllers: [OrganizationsController, ProjectsController],
   providers: [WorkspaceFacade, WorkspaceService],
   exports: [WorkspaceFacade],

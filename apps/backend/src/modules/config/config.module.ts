@@ -7,7 +7,7 @@ import { ConfigFacade } from './facades/config.facade';
 import { ConfigService } from './services/config.service';
 
 @Module({
-  imports: [forwardRef(() => IamModule), WorkspaceModule],
+  imports: [forwardRef(() => IamModule), forwardRef(() => WorkspaceModule)],
   controllers: [ConfigController],
   providers: [
     ConfigFacade,

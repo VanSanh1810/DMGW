@@ -1,17 +1,28 @@
 import {
+  ARTIFACT_CLEANUP_SWEEP_JOB,
+  CR_APPLY_JOB,
+  CS_APPLY_JOB,
+  CS_VALIDATE_JOB,
+  type CrApplyJobPayload,
+  type CsApplyJobPayload,
+  type CsValidateJobPayload,
   INTAKE_PROCESS_BATCH_JOB,
   type IntakeJobPayload,
   QueueName,
   RECONCILIATION_RUN_JOB,
   type ReconciliationJobPayload,
+  ZOMBIE_LOCK_RESCUE_JOB,
 } from '@dmgw/shared';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { type Job } from 'bullmq';
+import { type Job, type Queue } from 'bullmq';
 import { JsonLoggerService } from '../core/common/json-logger.service';
 import { getEnv } from '../core/config/env';
 import { DuckDbEphemeralFactory } from '../core/infrastructure/duckdb/duckdb.module';
 import { RedisService } from '../core/infrastructure/redis/redis.module';
+import { ArtifactCleanupService } from '../core/infrastructure/s3/artifact-cleanup.service';
+import { ChangeManagementWorkerService } from '../modules/change-management/services/change-management-worker.service';
+import { ZombieLockRescueService } from '../modules/change-management/services/zombie-lock-rescue.service';
 import { IntakeWorkerService } from '../modules/intake/services/intake-worker.service';
 import { ReconciliationWorkerService } from '../modules/reconciliation/services/reconciliation-worker.service';
 
@@ -26,6 +37,7 @@ export class DataHeavyProcessor extends WorkerHost {
     private readonly duckdbFactory: DuckDbEphemeralFactory,
     private readonly intakeWorkerService: IntakeWorkerService,
     private readonly reconciliationWorkerService: ReconciliationWorkerService,
+    private readonly changeManagementWorkerService: ChangeManagementWorkerService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -62,6 +74,28 @@ export class DataHeavyProcessor extends WorkerHost {
         maxAttempts,
       });
     }
+    if (job.name === CS_VALIDATE_JOB) {
+      const payload = job.data as CsValidateJobPayload;
+      const maxAttempts =
+        typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 3;
+      return this.changeManagementWorkerService.processChangeSetValidation(payload, {
+        jobId: String(job.id ?? payload.changeSetId),
+        attemptsMade: job.attemptsMade,
+        maxAttempts,
+      });
+    }
+    if (job.name === CR_APPLY_JOB) {
+      const payload = job.data as CrApplyJobPayload;
+      return this.changeManagementWorkerService.processChangeRequestApply(payload, {
+        jobId: String(job.id ?? payload.commitId),
+      });
+    }
+    if (job.name === CS_APPLY_JOB) {
+      const payload = job.data as CsApplyJobPayload;
+      return this.changeManagementWorkerService.processChangeSetApply(payload, {
+        jobId: String(job.id ?? payload.commitId),
+      });
+    }
     return { status: 'UNHANDLED_JOB_TYPE', name: job.name };
   }
 }
@@ -83,7 +117,11 @@ export class TransformExecProcessor extends WorkerHost {
 
 @Processor(QueueName.MAINTENANCE, { concurrency: 1 })
 export class MaintenanceProcessor extends WorkerHost {
-  constructor(private readonly logger: JsonLoggerService) {
+  constructor(
+    private readonly zombieLockRescueService: ZombieLockRescueService,
+    private readonly artifactCleanupService: ArtifactCleanupService,
+    private readonly logger: JsonLoggerService,
+  ) {
     super();
   }
 
@@ -92,6 +130,12 @@ export class MaintenanceProcessor extends WorkerHost {
       JSON.stringify({ queue: QueueName.MAINTENANCE, jobId: job.id, name: job.name }),
       'MaintenanceProcessor',
     );
+    if (job.name === ZOMBIE_LOCK_RESCUE_JOB) {
+      return this.zombieLockRescueService.rescueExpiredLocks();
+    }
+    if (job.name === ARTIFACT_CLEANUP_SWEEP_JOB) {
+      return this.artifactCleanupService.sweepPendingCleanups();
+    }
     return { status: 'OK', name: job.name };
   }
 }
@@ -105,11 +149,23 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly redis: RedisService,
+    @InjectQueue(QueueName.MAINTENANCE)
+    private readonly maintenanceQueue: Queue,
     private readonly logger: JsonLoggerService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     await this.beat();
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:zombie-lock-rescue',
+      { every: 60_000 },
+      { name: ZOMBIE_LOCK_RESCUE_JOB, data: {} },
+    );
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:artifact-cleanup-sweep',
+      { every: 300_000 },
+      { name: ARTIFACT_CLEANUP_SWEEP_JOB, data: {} },
+    );
     this.timer = setInterval(() => {
       void this.beat();
     }, 10_000);

@@ -305,15 +305,24 @@ export default function ReconciliationResultPage() {
                         </p>
                       )}
                     </div>
-                    {hasConflicts && (
+                    <div className="flex flex-wrap items-center gap-2">
                       <Link
-                        href={conflictsHref}
-                        data-testid="open-conflicts-link"
-                        className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                        href={`/projects/${projectId}/datasets/${datasetId}/change-requests/${rec.changeRequest.id}`}
+                        data-testid="open-import-cr-link"
+                        className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
                       >
-                        Resolve Conflicts ({rec.openConflictCount} open)
+                        Open Change Request #{rec.changeRequest.id}
                       </Link>
-                    )}
+                      {hasConflicts && (
+                        <Link
+                          href={conflictsHref}
+                          data-testid="open-conflicts-link"
+                          className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700"
+                        >
+                          Resolve Conflicts ({rec.openConflictCount} open)
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 ) : rec.noChange ? (
                   <p

@@ -10,7 +10,7 @@ import {
   type SystemConfigDto,
   type UpdateRuntimeImageRequestDto,
 } from '@dmgw/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, forwardRef } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import { DatabaseService } from '../../../core/infrastructure/database/database.service';
@@ -27,6 +27,7 @@ export class ConfigService {
   constructor(
     private readonly database: DatabaseService,
     private readonly auditFacade: AuditFacade,
+    @Inject(forwardRef(() => WorkspaceFacade))
     private readonly workspaceFacade: WorkspaceFacade,
   ) {}
 

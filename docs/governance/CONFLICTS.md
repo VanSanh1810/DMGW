@@ -34,6 +34,19 @@
 | `v1.1` | [CONFLICTS_v1.1_phase1.md](conflicts/CONFLICTS_v1.1_phase1.md) | Phase 1 (`dataset`, `@dmgw/shared`, Foundation UI) | **APPROVED** (2026-12-20) | `CONFLICT-05`..`07` approved with **Option A** (+ fieldName immutability, no-JSON BK, required/nullable JSDoc, real `ChangeManagementFacade` UNAVAILABLE); `INFO-05`..`07` approved. |
 | `v1.2` | [CONFLICTS_v1.2_phase2.md](conflicts/CONFLICTS_v1.2_phase2.md) | Phase 2 (`intake`, `data-heavy` Worker, Screens 8–9 UI) | **APPROVED** (2026-12-20) | `CONFLICT-08`..`11` approved with **Option A** (CSV BOM Error Report, `SourceScopeDto`, real `REFERENCE` Parquet lookup, offline `.xlsx` via `exceljs`); `INFO-08`..`11` approved. |
 | `v1.3` | [CONFLICTS_v1.3_phase3.md](conflicts/CONFLICTS_v1.3_phase3.md) | Phase 3 (`reconciliation`, `data-heavy` Worker, `httpfs` Diff Query, Screens 9–11 UI) | **APPROVED** (2026-12-20) | `CONFLICT-12`..`15` approved with **Option A** (auto Import CR `DRAFT`, 3-way competing CR conflicts, 8-col Diff Parquet via `httpfs`, additive list endpoints & `@Idempotent`); `INFO-12`..`15` approved. |
+| `v1.4` | [CONFLICTS_v1.4_phase4.md](conflicts/CONFLICTS_v1.4_phase4.md) | Phase 4 (`change-management`, Two-Phase Async Commit, CS Validation/Merge, Zombie Lock Rescue, Screens 12–13 UI) | **APPROVED** (2026-12-20) | `CONFLICT-16`..`19` approved with **Option A** (Manual CR payload & validation timing, CS cross-CR precedence w/ resolved conflicts, standalone Approve guard + `DELETE_CANDIDATE` & persisted Completeness Audit, unified `items/query` + native typed Parquet); `INFO-16`..`18` approved. |
+
+---
+
+## Phase 4 Approved Summary (v1.4 — 2026-12-20)
+
+All 4 Phase 4 conflicts & 3 Protected Core / Facade notes were approved by Human with **Option A** (full archive in [conflicts/CONFLICTS_v1.4_phase4.md](conflicts/CONFLICTS_v1.4_phase4.md)):
+
+- **CONFLICT-16 — APPROVED (Option A):** Canonical `UpsertManualCrItemDto` (auto `businessKeyHash`, no BK `UPDATE`, no mixing `UPDATE` with `INSERT`/`DELETE` on same BK, auto `oldValue` via `httpfs`); `submit` rejects `422 EMPTY_CHANGE_REQUEST` if 0 effective changes (including Import CR with 100% `KEEP`); full schema + 9 rules validation executes async in Worker for both CS Validation & Standalone CR/CS Apply Pha 2 (rollback `HLD-5C` on fail).
+- **CONFLICT-17 — APPROVED (Option A):** Deterministic ACTIVE CR order (`created_at ASC, id ASC`); a later Import CR's manually `RESOLVED` `reconciliation_conflict` supersedes the earlier competing proposal matching `existingProposedValue`; remaining competing mutations fail CS Validation with `CROSS_CR_CONFLICT` (`PENDING` + CSV Error Report).
+- **CONFLICT-18 — APPROVED (Option A):** Standalone CR Approve blocks `409 COMPLETENESS_CHECK_FAILED` if any other `SUBMITTED` or `IN_CHANGE_SET` CR exists on `(datasetId, baseDatasetVersionId)` (`DRAFT` never blocks); `DELETE_CANDIDATE` `BULK` preserves individual overrides unless `clearIndividualOverrides: true`, `INDIVIDUAL` validates BK against Diff Parquet; `CS_APPROVE_BLOCKED_INCOMPLETE` Audit commits before throwing `409`; `?datasetId` required on flat list endpoints (supports `?baseDatasetVersionId=null`).
+- **CONFLICT-19 — APPROVED (Option A):** Unified `QueryChangeRequestItemsResponseDto` (max 200/page; Import excludes `UNCHANGED` by default & hydrates conflicts + `deleteDecision`; Manual includes `itemId`); `DatasetVersion` Parquet uses native DuckDB/Parquet types (`VARCHAR`, `BIGINT`, `DOUBLE`, `BOOLEAN`, `DATE`, `TIMESTAMPTZ`, `VARCHAR` for JSON).
+- **INFO-16..18 — APPROVED:** Additive `ArtifactCleanupService` in `S3Module`; additive `@dmgw/shared` contracts & job constants; minimal real Facade methods on `DatasetFacade`, `VersioningFacade`, `IntakeFacade`, `PipelineFacade`, `ReconciliationFacade`, `ChangeManagementFacade` + controller-free `WorkerAppModule` & `worker.processors.ts`.
 
 ---
 

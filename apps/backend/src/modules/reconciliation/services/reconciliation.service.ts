@@ -24,7 +24,7 @@ import {
   type ResolveConflictsResponseDto,
   SystemConfigKey,
 } from '@dmgw/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, forwardRef } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import { DatabaseService } from '../../../core/infrastructure/database/database.service';
@@ -80,8 +80,11 @@ export class ReconciliationService {
     private readonly database: DatabaseService,
     private readonly reconciliationFacade: ReconciliationFacade,
     private readonly intakeFacade: IntakeFacade,
+    @Inject(forwardRef(() => DatasetFacade))
     private readonly datasetFacade: DatasetFacade,
+    @Inject(forwardRef(() => ChangeManagementFacade))
     private readonly changeManagementFacade: ChangeManagementFacade,
+    @Inject(forwardRef(() => WorkspaceFacade))
     private readonly workspaceFacade: WorkspaceFacade,
     private readonly configFacade: ConfigFacade,
     private readonly auditFacade: AuditFacade,

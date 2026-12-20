@@ -14,10 +14,10 @@ import { ReconciliationService } from './services/reconciliation.service';
 
 @Module({
   imports: [
-    DatasetModule,
+    forwardRef(() => DatasetModule),
     IntakeModule,
     VersioningModule,
-    ChangeManagementModule,
+    forwardRef(() => ChangeManagementModule),
     ConfigModule,
     AuditModule,
     forwardRef(() => WorkspaceModule),

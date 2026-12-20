@@ -26,7 +26,7 @@ import {
   type ValidationSeverity,
 } from '@dmgw/shared';
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import {
   DatabaseService,
   type TransactionContext,
@@ -379,5 +379,86 @@ export class DatasetFacade {
       .update(datasets)
       .set({ isBusinessKeyLocked: true, updatedAt: new Date() })
       .where(eq(datasets.id, datasetId));
+  }
+
+  async acquireCommitLock(
+    params: { datasetId: string; commitId: string; lockExpiresAt: Date },
+    tx: TransactionContext,
+  ): Promise<void> {
+    await tx.db
+      .update(datasets)
+      .set({
+        pendingCommitId: params.commitId,
+        lockExpiresAt: params.lockExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(datasets.id, params.datasetId));
+  }
+
+  async extendCommitLockLease(params: {
+    datasetId: string;
+    commitId: string;
+    lockExpiresAt: Date;
+  }): Promise<boolean> {
+    const rows = await this.database.db
+      .update(datasets)
+      .set({
+        lockExpiresAt: params.lockExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(datasets.id, params.datasetId),
+          eq(datasets.pendingCommitId, params.commitId),
+        ),
+      )
+      .returning({ id: datasets.id });
+    return rows.length > 0;
+  }
+
+  async releaseCommitLock(
+    params: { datasetId: string; commitId?: string },
+    tx: TransactionContext,
+  ): Promise<void> {
+    const whereClause = params.commitId
+      ? and(eq(datasets.id, params.datasetId), eq(datasets.pendingCommitId, params.commitId))
+      : eq(datasets.id, params.datasetId);
+
+    await tx.db
+      .update(datasets)
+      .set({
+        pendingCommitId: null,
+        lockExpiresAt: null,
+        updatedAt: new Date(),
+      })
+      .where(whereClause);
+  }
+
+  async finalizePublishedVersionOnDataset(
+    params: { datasetId: string; newVersionId: string },
+    tx: TransactionContext,
+  ): Promise<void> {
+    await tx.db
+      .update(datasets)
+      .set({
+        currentVersionId: params.newVersionId,
+        isBusinessKeyLocked: true,
+        pendingCommitId: null,
+        lockExpiresAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(datasets.id, params.datasetId));
+  }
+
+  async findExpiredLockedDatasetIds(
+    now = new Date(),
+    tx?: TransactionContext,
+  ): Promise<string[]> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ id: datasets.id })
+      .from(datasets)
+      .where(and(isNotNull(datasets.pendingCommitId), lt(datasets.lockExpiresAt, now)));
+    return rows.map((r) => r.id);
   }
 }

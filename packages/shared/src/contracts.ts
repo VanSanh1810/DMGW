@@ -1,6 +1,12 @@
 import {
+  ApprovalDecision,
+  ApprovalTargetType,
   AuditActorType,
+  ChangeItemType,
+  ChangeRequestSourceType,
   ChangeRequestStatus,
+  ChangeSetMemberStatus,
+  ChangeSetStatus,
   DataBatchStatus,
   DatasetStatus,
   DatasetVersionOperationType,
@@ -836,4 +842,325 @@ export interface ResolveConflictsResponseDto {
   resolvedCount: number;
   openConflictCount: number;
   conflicts: ReconciliationConflictDto[];
+}
+
+// --- Phase 4: Change Management DTOs ---
+
+export const CS_VALIDATE_JOB = 'change-set-validate' as const;
+export const CR_APPLY_JOB = 'change-request-apply' as const;
+export const CS_APPLY_JOB = 'change-set-apply' as const;
+export const ZOMBIE_LOCK_RESCUE_JOB = 'zombie-lock-rescue' as const;
+export const ARTIFACT_CLEANUP_SWEEP_JOB = 'artifact-cleanup-sweep' as const;
+
+export interface CsValidateJobPayload {
+  changeSetId: BigIntId;
+  validationRunId: BigIntId;
+  datasetId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  actorId: BigIntId;
+  correlationId?: string | null;
+}
+
+export interface CrApplyJobPayload {
+  changeRequestId: BigIntId;
+  datasetId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  commitId: string;
+  approverId: BigIntId;
+  approvalReason?: string | null;
+  correlationId?: string | null;
+}
+
+export interface CsApplyJobPayload {
+  changeSetId: BigIntId;
+  datasetId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  commitId: string;
+  approverId: BigIntId;
+  approvalReason?: string | null;
+  correlationId?: string | null;
+}
+
+export interface ApprovalDto {
+  id: BigIntId;
+  targetType: ApprovalTargetType;
+  changeRequestId: BigIntId | null;
+  changeSetId: BigIntId | null;
+  decision: ApprovalDecision;
+  actorId: BigIntId;
+  actorName?: string;
+  actorEmail?: string;
+  reason: string | null;
+  decidedAt: string;
+}
+
+export interface UpsertManualCrItemDto {
+  businessKeyValues: Record<string, unknown>;
+  changeType: ChangeItemType;
+  fieldName?: string | null;
+  proposedValue?: unknown;
+  oldValue?: unknown;
+  source?: string;
+  reason?: string | null;
+}
+
+export interface CreateChangeRequestDto {
+  datasetId: BigIntId;
+  requestReason: string;
+  items?: UpsertManualCrItemDto[];
+}
+
+export interface UpdateChangeRequestDto {
+  requestReason: string;
+}
+
+export interface AddChangeRequestItemsDto {
+  items: UpsertManualCrItemDto[];
+}
+
+export interface ManualChangeRequestItemDto {
+  id: BigIntId;
+  changeRequestId: BigIntId;
+  businessKeyHash: string;
+  businessKeyValues: Record<string, unknown>;
+  changeType: ChangeItemType;
+  fieldName: string | null;
+  oldValue: unknown;
+  proposedValue: unknown;
+  source: string;
+  reason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CrDeleteDecisionDto {
+  id: BigIntId;
+  changeRequestId: BigIntId;
+  businessKeyHash: string;
+  businessKeyValues: Record<string, unknown>;
+  decision: DeleteCandidateDecision;
+  reason: string | null;
+  decidedBy: BigIntId;
+  decidedAt: string;
+}
+
+export type DecideDeleteCandidatesRequestDto =
+  | {
+      mode: 'BULK';
+      decision: DeleteCandidateDecision;
+      reason?: string | null;
+      clearIndividualOverrides?: boolean;
+    }
+  | {
+      mode: 'INDIVIDUAL';
+      decisions: Array<{
+        businessKeyValues: Record<string, unknown>;
+        decision: DeleteCandidateDecision;
+        reason?: string | null;
+      }>;
+    };
+
+export interface ChangeRequestDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  baseDatasetVersionId: BigIntId | null;
+  baseDatasetVersionNumber?: number | null;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  sourceType: ChangeRequestSourceType;
+  sourceBatchId: BigIntId | null;
+  reconciliationId: BigIntId | null;
+  requesterId: BigIntId;
+  requesterName?: string;
+  requesterEmail?: string;
+  requestReason: string;
+  status: ChangeRequestStatus;
+  bulkDeleteCandidateAction: DeleteCandidateDecision | null;
+  appliedDatasetVersionId: BigIntId | null;
+  appliedDatasetVersionNumber?: number | null;
+  unavailableReason: string | null;
+  unavailableAt: string | null;
+  unavailableByVersionId: BigIntId | null;
+  unavailableBySchemaVersionId: BigIntId | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  manualItemCount?: number;
+  openConflictCount?: number;
+  totalConflictFieldCount?: number;
+  deleteCandidateCount?: number;
+  decidedDeleteCandidateCount?: number;
+  activeChangeSetId?: BigIntId | null;
+  approvals?: ApprovalDto[];
+  deleteDecisions?: CrDeleteDecisionDto[];
+}
+
+export interface SubmitChangeRequestMetaDto {
+  groupingWarning?: {
+    eligibleCount: number;
+    eligibleChangeRequestIds: BigIntId[];
+    message: string;
+  } | null;
+}
+
+export interface RejectReasonRequestDto {
+  reason: string;
+}
+
+export interface ApproveActionRequestDto {
+  reason?: string | null;
+}
+
+export interface ChangeRequestApproveAcceptedDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'APPLYING';
+  commitId: string;
+  changeRequest: ChangeRequestDto;
+}
+
+export interface QueryChangeRequestItemsRequestDto {
+  page?: number;
+  limit?: number;
+  changeTypes?: Array<ChangeItemType | ReconciliationClassification>;
+  searchBusinessKey?: string;
+  includeUnchanged?: boolean;
+  sort?: Array<{
+    field: 'businessKey' | 'changeType' | 'createdAt';
+    direction: 'ASC' | 'DESC';
+  }>;
+  filters?: Array<{
+    field: 'changeType' | 'businessKey' | 'businessKeyHash' | 'fieldName';
+    op: 'EQ' | 'IN' | 'CONTAINS';
+    value: string | string[];
+  }>;
+}
+
+export interface ChangeRequestItemViewDto {
+  itemId: BigIntId | null;
+  businessKeyHash: string;
+  businessKeyDisplay: string;
+  businessKeyValues: Record<string, unknown>;
+  changeType: ChangeItemType | ReconciliationClassification;
+  fieldName: string | null;
+  oldValue: unknown;
+  proposedValue: unknown;
+  oldValues: Record<string, unknown> | null;
+  newValues: Record<string, unknown> | null;
+  changedFields: string[];
+  fieldDiffs: ReconciliationDiffFieldDto[];
+  source: string;
+  reason: string | null;
+  deleteDecision: DeleteCandidateDecision | null;
+  deleteDecisionSource: 'BULK' | 'INDIVIDUAL' | null;
+  deleteDecisionReason: string | null;
+}
+
+export interface QueryChangeRequestItemsResponseDto {
+  changeRequestId: BigIntId;
+  sourceType: ChangeRequestSourceType;
+  schemaVersionId: BigIntId;
+  businessKeyColumns: string[];
+  columns: string[];
+  bulkDeleteCandidateAction: DeleteCandidateDecision | null;
+  items: ChangeRequestItemViewDto[];
+}
+
+export interface CreateChangeSetRequestDto {
+  datasetId: BigIntId;
+  baseDatasetVersionId?: BigIntId | null;
+  changeRequestIds?: BigIntId[];
+  bundleAllEligible?: boolean;
+}
+
+export interface AddChangeSetMembersRequestDto {
+  changeRequestIds: BigIntId[];
+}
+
+export interface RejectChangeSetMemberRequestDto {
+  changeRequestId: BigIntId;
+  reason: string;
+}
+
+export interface ChangeSetMemberDto {
+  id: BigIntId;
+  changeSetId: BigIntId;
+  changeRequestId: BigIntId;
+  membershipStatus: ChangeSetMemberStatus;
+  addedBy: BigIntId;
+  addedByName?: string;
+  addedAt: string;
+  removedBy: BigIntId | null;
+  removedAt: string | null;
+  rejectedBy: BigIntId | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  changeRequest?: ChangeRequestDto;
+}
+
+export interface MissingEligibleChangeRequestDto {
+  id: BigIntId;
+  sourceType: ChangeRequestSourceType;
+  requesterId: BigIntId;
+  requesterName?: string;
+  requestReason: string;
+  submittedAt: string | null;
+}
+
+export interface ChangeSetDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  baseDatasetVersionId: BigIntId | null;
+  baseDatasetVersionNumber?: number | null;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  status: ChangeSetStatus;
+  latestValidationRunId: BigIntId | null;
+  latestValidationRun?: ValidationRunDto | null;
+  appliedDatasetVersionId: BigIntId | null;
+  appliedDatasetVersionNumber?: number | null;
+  unavailableReason: string | null;
+  unavailableAt: string | null;
+  unavailableByVersionId: BigIntId | null;
+  unavailableBySchemaVersionId: BigIntId | null;
+  createdBy: BigIntId;
+  createdByName?: string;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeMemberCount: number;
+  totalMemberCount: number;
+  isComplete: boolean;
+  missingSubmittedCount: number;
+  missingSubmittedChangeRequests?: MissingEligibleChangeRequestDto[];
+  members?: ChangeSetMemberDto[];
+  approvals?: ApprovalDto[];
+}
+
+export interface ChangeSetValidateAcceptedDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  validationRunId: BigIntId;
+  changeSet: ChangeSetDto;
+}
+
+export interface ChangeSetApproveAcceptedDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'APPLYING';
+  commitId: string;
+  changeSet: ChangeSetDto;
+}
+
+export interface DatasetVersionChangeSummaryDto {
+  insertedCount: number;
+  updatedCount: number;
+  deletedCount: number;
+  unchangedCount: number;
+  totalRecordCount: number;
+  changeRequestIds: BigIntId[];
 }

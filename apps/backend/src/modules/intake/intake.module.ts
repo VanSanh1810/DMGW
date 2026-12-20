@@ -11,7 +11,7 @@ import { IntakeService } from './services/intake.service';
 
 @Module({
   imports: [
-    DatasetModule,
+    forwardRef(() => DatasetModule),
     ConfigModule,
     AuditModule,
     forwardRef(() => WorkspaceModule),

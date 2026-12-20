@@ -16,7 +16,7 @@ import {
   ReconciliationStatus,
   type SourceScopeDto,
 } from '@dmgw/shared';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import {
   DatabaseService,
@@ -35,9 +35,11 @@ import { VersioningFacade } from '../../versioning/facades/versioning.facade';
 export class ReconciliationFacade {
   constructor(
     readonly database: DatabaseService,
+    @Inject(forwardRef(() => DatasetFacade))
     private readonly datasetFacade: DatasetFacade,
     private readonly versioningFacade: VersioningFacade,
     private readonly intakeFacade: IntakeFacade,
+    @Inject(forwardRef(() => ChangeManagementFacade))
     private readonly changeManagementFacade: ChangeManagementFacade,
   ) {}
 
@@ -67,6 +69,26 @@ export class ReconciliationFacade {
       .where(eq(reconciliations.id, reconciliationId))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  async getReconciliationsRawByIds(
+    ids: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, typeof reconciliations.$inferSelect>> {
+    const result = new Map<string, typeof reconciliations.$inferSelect>();
+    if (ids.length === 0) return result;
+
+    const uniqueIds = Array.from(new Set(ids));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(reconciliations)
+      .where(inArray(reconciliations.id, uniqueIds));
+
+    for (const row of rows) {
+      result.set(row.id, row);
+    }
+    return result;
   }
 
   async getReconciliationDtoById(
@@ -208,6 +230,27 @@ export class ReconciliationFacade {
       .select()
       .from(reconciliationConflicts)
       .where(eq(reconciliationConflicts.reconciliationId, reconciliationId))
+      .orderBy(asc(reconciliationConflicts.id));
+  }
+
+  async getConflictsByReconciliationAndBkHashes(
+    reconciliationId: string,
+    bkHashes: string[],
+    tx?: TransactionContext,
+  ): Promise<Array<typeof reconciliationConflicts.$inferSelect>> {
+    if (bkHashes.length === 0) return [];
+
+    const uniqueHashes = Array.from(new Set(bkHashes));
+    const db = this.database.executor(tx);
+    return db
+      .select()
+      .from(reconciliationConflicts)
+      .where(
+        and(
+          eq(reconciliationConflicts.reconciliationId, reconciliationId),
+          inArray(reconciliationConflicts.businessKeyHash, uniqueHashes),
+        ),
+      )
       .orderBy(asc(reconciliationConflicts.id));
   }
 

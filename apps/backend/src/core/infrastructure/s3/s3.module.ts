@@ -12,6 +12,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { Global, Injectable, Module, OnModuleDestroy } from '@nestjs/common';
 import { getEnv } from '../../config/env';
+import { ArtifactCleanupService } from './artifact-cleanup.service';
 
 export interface UploadStreamResult {
   bucket: string;
@@ -171,7 +172,7 @@ export class S3Service implements OnModuleDestroy {
 
 @Global()
 @Module({
-  providers: [S3Service],
-  exports: [S3Service],
+  providers: [S3Service, ArtifactCleanupService],
+  exports: [S3Service, ArtifactCleanupService],
 })
 export class S3Module {}

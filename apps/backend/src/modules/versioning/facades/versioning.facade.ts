@@ -10,13 +10,14 @@
  * every DatasetVersion is created directly as PUBLISHED inside an atomic commit transaction.
  */
 import {
+  type DatasetVersionChangeSummaryDto,
   type DatasetVersionOperationType,
   DatasetVersionStatus,
   type DatasetVersionSummaryDto,
   ErrorCode,
 } from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
@@ -135,5 +136,111 @@ export class VersioningFacade {
       ...row,
       status: row.status as DatasetVersionStatus,
     };
+  }
+
+  async publishVersion(
+    params: {
+      datasetId: string;
+      parentVersionId: string | null;
+      schemaVersionId: string;
+      operationType: DatasetVersionOperationType;
+      sourceChangeRequestId?: string | null;
+      sourceChangeSetId?: string | null;
+      sourceExecutionId?: string | null;
+      transformationVersionId?: string | null;
+      s3Key: string;
+      contentHash: string;
+      recordCount: number;
+      changeSummary: DatasetVersionChangeSummaryDto | Record<string, unknown> | null;
+      createdBy: string;
+    },
+    tx: TransactionContext,
+  ): Promise<{ version: DatasetVersionSummaryDto; supersededVersionId: string | null }> {
+    this.assertMvpDatasetVersionStatus(DatasetVersionStatus.PUBLISHED);
+
+    const supersededRows = await tx.db
+      .update(datasetVersions)
+      .set({ status: DatasetVersionStatus.SUPERSEDED })
+      .where(
+        and(
+          eq(datasetVersions.datasetId, params.datasetId),
+          eq(datasetVersions.status, DatasetVersionStatus.PUBLISHED),
+        ),
+      )
+      .returning({ id: datasetVersions.id });
+    const supersededVersionId = supersededRows[0]?.id ?? null;
+
+    const maxRows = await tx.db
+      .select({
+        maxVersion: sql<number>`COALESCE(MAX(${datasetVersions.versionNumber}), 0)::int`,
+      })
+      .from(datasetVersions)
+      .where(eq(datasetVersions.datasetId, params.datasetId));
+    const nextVersionNumber = (maxRows[0]?.maxVersion ?? 0) + 1;
+
+    const [inserted] = await tx.db
+      .insert(datasetVersions)
+      .values({
+        datasetId: params.datasetId,
+        versionNumber: nextVersionNumber,
+        parentVersionId: params.parentVersionId,
+        schemaVersionId: params.schemaVersionId,
+        operationType: params.operationType,
+        sourceChangeRequestId: params.sourceChangeRequestId ?? null,
+        sourceChangeSetId: params.sourceChangeSetId ?? null,
+        sourceExecutionId: params.sourceExecutionId ?? null,
+        transformationVersionId: params.transformationVersionId ?? null,
+        s3Key: params.s3Key,
+        contentHash: params.contentHash,
+        recordCount: params.recordCount,
+        status: DatasetVersionStatus.PUBLISHED,
+        changeSummary: params.changeSummary,
+        createdBy: params.createdBy,
+      })
+      .returning();
+
+    if (!inserted) {
+      throw new AppError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'Failed to publish dataset version.',
+      );
+    }
+
+    return {
+      version: {
+        id: inserted.id,
+        versionNumber: inserted.versionNumber,
+        status: inserted.status as DatasetVersionStatus,
+        isOutdated: inserted.isOutdated,
+        outdatedAt: inserted.outdatedAt ? inserted.outdatedAt.toISOString() : null,
+        operationType: inserted.operationType as DatasetVersionOperationType,
+        recordCount: inserted.recordCount,
+        schemaVersionId: inserted.schemaVersionId,
+        createdAt: inserted.createdAt.toISOString(),
+      },
+      supersededVersionId,
+    };
+  }
+
+  async markVersionsOutdated(versionIds: string[], tx: TransactionContext): Promise<number> {
+    if (versionIds.length === 0) return 0;
+
+    const uniqueIds = Array.from(new Set(versionIds));
+    const rows = await tx.db
+      .update(datasetVersions)
+      .set({
+        isOutdated: true,
+        outdatedAt: new Date(),
+      })
+      .where(
+        and(
+          inArray(datasetVersions.id, uniqueIds),
+          eq(datasetVersions.isOutdated, false),
+        ),
+      )
+      .returning({ id: datasetVersions.id });
+
+    return rows.length;
   }
 }
