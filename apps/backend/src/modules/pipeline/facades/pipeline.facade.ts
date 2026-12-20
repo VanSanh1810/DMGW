@@ -1,0 +1,43 @@
+/**
+ * Module ownership: pipeline (15 tables — Database Design §2)
+ * Owned tables:
+ *   - pipelines
+ *   - pipeline_versions
+ *   - pipeline_nodes
+ *   - transformations
+ *   - transformation_versions
+ *   - pipeline_version_nodes
+ *   - pipeline_version_edges
+ *   - transformation_runs
+ *   - transformation_run_logs
+ *   - transformation_drafts
+ *   - transformation_draft_inputs
+ *   - transformation_draft_outputs
+ *   - executions
+ *   - execution_inputs
+ *   - execution_outputs
+ *
+ * STRICT FACADE BOUNDARY: Other modules MUST NOT import tables from pipeline.schema.ts directly.
+ * All cross-module reads/writes go through PipelineFacade with optional TransactionContext.
+ */
+import { Injectable } from '@nestjs/common';
+import { eq, sql } from 'drizzle-orm';
+import {
+  DatabaseService,
+  type TransactionContext,
+} from '../../../core/infrastructure/database/database.service';
+import { pipelines } from '../../../core/infrastructure/database/schema/pipeline.schema';
+
+@Injectable()
+export class PipelineFacade {
+  constructor(private readonly database: DatabaseService) {}
+
+  async countByProject(projectId: string, tx?: TransactionContext): Promise<number> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(pipelines)
+      .where(eq(pipelines.projectId, projectId));
+    return rows[0]?.count ?? 0;
+  }
+}

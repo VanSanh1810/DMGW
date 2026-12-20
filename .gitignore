@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db

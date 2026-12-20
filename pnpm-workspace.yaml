@@ -1,0 +1,9 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'e2e'
+
+allowBuilds:
+  '@scarf/scarf': false
+  esbuild: true
+  msgpackr-extract: false

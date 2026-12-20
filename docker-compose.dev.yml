@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: dmgw-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dmgw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dmgw_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-dmgw}
+      TZ: UTC
+    ports:
+      - '${POSTGRES_PORT:-5434}:5432'
+    volumes:
+      - dmgw_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-dmgw} -d ${POSTGRES_DB:-dmgw}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-test:
+    image: postgres:17-alpine
+    container_name: dmgw-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_TEST_USER:-dmgw_test}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-dmgw_test_password}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-postgres}
+      TZ: UTC
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_connections=200
+    ports:
+      - '${POSTGRES_TEST_PORT:-5435}:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_TEST_USER:-dmgw_test} -d ${POSTGRES_TEST_DB:-postgres}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: dmgw-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - dmgw_redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: pgsty/minio:latest
+    container_name: dmgw-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dmgw_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-dmgw_minio_password}
+    command: server /data --console-address ":9001"
+    ports:
+      - '${MINIO_PORT:-9000}:9000'
+      - '${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - dmgw_minio_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: pgsty/mc:latest
+    container_name: dmgw-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: 'no'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dmgw_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-dmgw_minio_password}
+      S3_BUCKET: ${S3_BUCKET:-dmgw-data}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD};
+      mc mb --ignore-existing local/$${S3_BUCKET};
+      exit 0;
+      "
+
+volumes:
+  dmgw_postgres_data:
+  dmgw_redis_data:
+  dmgw_minio_data:
