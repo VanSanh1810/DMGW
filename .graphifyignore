@@ -1,0 +1,43 @@
+# .graphifyignore — Exclude non-essential, generated, and duplicate files from graphify
+
+# Dependencies & lockfiles
+node_modules/
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# Build, cache, and test outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+graphify-out/
+*.tsbuildinfo
+*.log
+
+# Duplicate raw documents (canonical versions are in docs/baseline/*.md and *.sql)
+docs/baseline/raw/
+
+# AI agent tooling & workspace skills/rules (not part of DMGW codebase)
+.agents/
+
+# Auto-generated & boilerplate config files
+apps/web/next-env.d.ts
+apps/backend/drizzle/meta/
+eslint.config.mjs
+turbo.json
+**/postcss.config.*
+**/jest.config.*
+**/jest.int.config.*
+**/jest-esm-compat.*
+e2e/playwright.config.ts
+
+# Local env, OS, and editor noise
+.env
+.env.*
+.DS_Store
+Thumbs.db
