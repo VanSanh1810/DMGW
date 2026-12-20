@@ -16,13 +16,14 @@ import {
   type ChangeItemType,
   ChangeRequestSourceType,
   ChangeRequestStatus,
+  ChangeSetMemberStatus,
   ChangeSetStatus,
   type DeleteCandidateDecision,
   ErrorCode,
   type ImportChangeRequestSummaryDto,
 } from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, ne, notInArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
@@ -31,10 +32,32 @@ import {
 import {
   changeRequestItems,
   changeRequests,
+  changeSetMembers,
   changeSets,
   crDeleteDecisions,
 } from '../../../core/infrastructure/database/schema/change-management.schema';
 import { AuditFacade } from '../../audit/facades/audit.facade';
+
+export interface RawCrProvenance {
+  id: string;
+  sourceType: ChangeRequestSourceType;
+  status: ChangeRequestStatus;
+  requesterId: string;
+  requestReason: string;
+  sourceBatchId: string | null;
+  reconciliationId: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+}
+
+export interface RawCsProvenance {
+  id: string;
+  status: ChangeSetStatus;
+  createdBy: string;
+  submittedAt: string | null;
+  createdAt: string;
+  appliedChangeRequests: RawCrProvenance[];
+}
 
 export type OpenCompetingProposal =
   | {
@@ -680,6 +703,109 @@ export class ChangeManagementFacade {
     }
 
     return proposals;
+  }
+
+  async getChangeRequestProvenanceByIds(
+    crIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, RawCrProvenance>> {
+    const result = new Map<string, RawCrProvenance>();
+    if (crIds.length === 0) return result;
+
+    const uniqueIds = Array.from(new Set(crIds));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: changeRequests.id,
+        sourceType: changeRequests.sourceType,
+        status: changeRequests.status,
+        requesterId: changeRequests.requesterId,
+        requestReason: changeRequests.requestReason,
+        sourceBatchId: changeRequests.sourceBatchId,
+        reconciliationId: changeRequests.reconciliationId,
+        submittedAt: changeRequests.submittedAt,
+        createdAt: changeRequests.createdAt,
+      })
+      .from(changeRequests)
+      .where(inArray(changeRequests.id, uniqueIds));
+
+    for (const row of rows) {
+      result.set(row.id, {
+        id: row.id,
+        sourceType: row.sourceType as ChangeRequestSourceType,
+        status: row.status as ChangeRequestStatus,
+        requesterId: row.requesterId,
+        requestReason: row.requestReason,
+        sourceBatchId: row.sourceBatchId,
+        reconciliationId: row.reconciliationId,
+        submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+
+    return result;
+  }
+
+  async getChangeSetProvenanceById(
+    csId: string,
+    tx?: TransactionContext,
+  ): Promise<RawCsProvenance | null> {
+    const db = this.database.executor(tx);
+    const csRows = await db
+      .select({
+        id: changeSets.id,
+        status: changeSets.status,
+        createdBy: changeSets.createdBy,
+        submittedAt: changeSets.submittedAt,
+        createdAt: changeSets.createdAt,
+      })
+      .from(changeSets)
+      .where(eq(changeSets.id, csId))
+      .limit(1);
+
+    const cs = csRows[0];
+    if (!cs) return null;
+
+    const memberRows = await db
+      .select({
+        id: changeRequests.id,
+        sourceType: changeRequests.sourceType,
+        status: changeRequests.status,
+        requesterId: changeRequests.requesterId,
+        requestReason: changeRequests.requestReason,
+        sourceBatchId: changeRequests.sourceBatchId,
+        reconciliationId: changeRequests.reconciliationId,
+        submittedAt: changeRequests.submittedAt,
+        createdAt: changeRequests.createdAt,
+      })
+      .from(changeSetMembers)
+      .innerJoin(changeRequests, eq(changeSetMembers.changeRequestId, changeRequests.id))
+      .where(
+        and(
+          eq(changeSetMembers.changeSetId, csId),
+          eq(changeSetMembers.membershipStatus, ChangeSetMemberStatus.ACTIVE),
+        ),
+      )
+      .orderBy(asc(changeRequests.createdAt), asc(changeRequests.id));
+
+    return {
+      id: cs.id,
+      status: cs.status as ChangeSetStatus,
+      createdBy: cs.createdBy,
+      submittedAt: cs.submittedAt ? cs.submittedAt.toISOString() : null,
+      createdAt: cs.createdAt.toISOString(),
+      appliedChangeRequests: memberRows.map((row) => ({
+        id: row.id,
+        sourceType: row.sourceType as ChangeRequestSourceType,
+        status: row.status as ChangeRequestStatus,
+        requesterId: row.requesterId,
+        requestReason: row.requestReason,
+        sourceBatchId: row.sourceBatchId,
+        reconciliationId: row.reconciliationId,
+        submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    };
   }
 
   private toImportCrSummaryDto(

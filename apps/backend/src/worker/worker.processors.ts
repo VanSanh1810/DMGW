@@ -6,6 +6,7 @@ import {
   type CrApplyJobPayload,
   type CsApplyJobPayload,
   type CsValidateJobPayload,
+  IDEMPOTENCY_CLEANUP_JOB,
   INTAKE_PROCESS_BATCH_JOB,
   type IntakeJobPayload,
   QueueName,
@@ -19,6 +20,7 @@ import { type Job, type Queue } from 'bullmq';
 import { JsonLoggerService } from '../core/common/json-logger.service';
 import { getEnv } from '../core/config/env';
 import { DuckDbEphemeralFactory } from '../core/infrastructure/duckdb/duckdb.module';
+import { IdempotencyService } from '../core/infrastructure/idempotency/idempotency.module';
 import { RedisService } from '../core/infrastructure/redis/redis.module';
 import { ArtifactCleanupService } from '../core/infrastructure/s3/artifact-cleanup.service';
 import { ChangeManagementWorkerService } from '../modules/change-management/services/change-management-worker.service';
@@ -120,6 +122,7 @@ export class MaintenanceProcessor extends WorkerHost {
   constructor(
     private readonly zombieLockRescueService: ZombieLockRescueService,
     private readonly artifactCleanupService: ArtifactCleanupService,
+    private readonly idempotencyService: IdempotencyService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -135,6 +138,9 @@ export class MaintenanceProcessor extends WorkerHost {
     }
     if (job.name === ARTIFACT_CLEANUP_SWEEP_JOB) {
       return this.artifactCleanupService.sweepPendingCleanups();
+    }
+    if (job.name === IDEMPOTENCY_CLEANUP_JOB) {
+      return { cleanedCount: await this.idempotencyService.cleanupExpiredKeys() };
     }
     return { status: 'OK', name: job.name };
   }
@@ -165,6 +171,11 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
       'schedule:artifact-cleanup-sweep',
       { every: 300_000 },
       { name: ARTIFACT_CLEANUP_SWEEP_JOB, data: {} },
+    );
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:idempotency-cleanup',
+      { every: 3_600_000 },
+      { name: IDEMPOTENCY_CLEANUP_JOB, data: {} },
     );
     this.timer = setInterval(() => {
       void this.beat();

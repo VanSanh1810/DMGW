@@ -465,15 +465,16 @@ export default function ChangeRequestDetailPage() {
                         : `#${cr.schemaVersionId}`}
                     </span>
                     {cr.status === ChangeRequestStatus.APPLIED && cr.appliedDatasetVersionId && (
-                      <span
+                      <Link
+                        href={`/projects/${projectId}/datasets/${datasetId}/versions/${cr.appliedDatasetVersionId}`}
                         data-testid="cr-applied-version"
-                        className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700"
+                        className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 hover:bg-emerald-200"
                       >
                         Applied:{' '}
                         {cr.appliedDatasetVersionNumber != null
                           ? `v${cr.appliedDatasetVersionNumber}`
                           : `#${cr.appliedDatasetVersionId}`}
-                      </span>
+                      </Link>
                     )}
                     {cr.activeChangeSetId && (
                       <Link

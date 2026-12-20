@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { ApiClientError } from '@/lib/api-client';
-import { hasSystemPermission } from '@/lib/rbac';
+import { hasOrgPermission, hasProjectPermission, hasSystemPermission } from '@/lib/rbac';
 import { useAuth } from '@/providers/app-providers';
 import { useWorkspace } from '@/providers/workspace-context';
 
@@ -85,7 +85,17 @@ export function AppShell({
     hasSystemPermission(me, Permission.SYSTEM_CONFIG_UPDATE);
   const canManageUsers = hasSystemPermission(me, Permission.USER_MANAGE);
   const canManageRuntime = hasSystemPermission(me, Permission.RUNTIME_IMAGE_MANAGE);
-  const showAdminSection = canReadSysConfig || canManageUsers || canManageRuntime;
+  const canReadSystemAudit = hasSystemPermission(me, Permission.AUDIT_READ_SYSTEM);
+  const showAdminSection =
+    canReadSysConfig || canManageUsers || canManageRuntime || canReadSystemAudit;
+
+  const activeProject = projects.find((p) => p.id === selectedProjectId);
+  const activeProjectOrgId = activeProject?.organizationId ?? selectedOrgId;
+  const canReadProjectAudit =
+    Boolean(selectedProjectId) &&
+    (canReadSystemAudit ||
+      hasOrgPermission(me, activeProjectOrgId, Permission.AUDIT_READ_ORG) ||
+      hasProjectPermission(me, selectedProjectId, Permission.AUDIT_READ, activeProjectOrgId));
 
   const workspaceLinks: NavLinkItem[] = [
     { href: '/', label: 'Dashboard', testId: 'nav-dashboard', exact: true },
@@ -110,6 +120,15 @@ export function AppShell({
           label: 'Data Sources',
           testId: 'nav-project-data-sources',
         },
+        ...(canReadProjectAudit
+          ? [
+              {
+                href: `/projects/${selectedProjectId}/audit`,
+                label: 'Audit History',
+                testId: 'nav-project-audit',
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -122,6 +141,9 @@ export function AppShell({
       : []),
     ...(canManageRuntime
       ? [{ href: '/admin/runtime-images', label: 'Runtime Images', testId: 'nav-admin-runtime' }]
+      : []),
+    ...(canReadSystemAudit
+      ? [{ href: '/admin/audit', label: 'Audit History', testId: 'nav-admin-audit' }]
       : []),
   ];
 

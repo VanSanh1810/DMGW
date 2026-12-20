@@ -18,7 +18,8 @@ export type ResourceScopeType =
   | 'changeRequest'
   | 'changeSet'
   | 'dataBatch'
-  | 'reconciliation';
+  | 'reconciliation'
+  | 'datasetVersion';
 
 export interface PermissionRequirement {
   permission: PermissionCode;

@@ -39,6 +39,12 @@ export default function DatasetDetailPage() {
     Permission.CS_READ,
     project?.organizationId,
   );
+  const canViewVersions = hasProjectPermission(
+    me,
+    projectId,
+    Permission.VERSION_READ,
+    project?.organizationId,
+  );
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -129,6 +135,15 @@ export default function DatasetDetailPage() {
                 className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
               >
                 Change Sets
+              </Link>
+            )}
+            {canViewVersions && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/versions`}
+                data-testid="manage-versions-link"
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Version History
               </Link>
             )}
             <Link
@@ -359,7 +374,20 @@ export default function DatasetDetailPage() {
                 data-testid="current-version-card"
                 className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
               >
-                <h2 className="text-base font-semibold text-slate-900">Current Published Version</h2>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Current Published Version
+                  </h2>
+                  {dataset.currentVersion && canViewVersions && (
+                    <Link
+                      href={`/projects/${projectId}/datasets/${datasetId}/versions/${dataset.currentVersion.id}`}
+                      data-testid="open-current-version-link"
+                      className="text-xs font-medium text-indigo-600 hover:underline"
+                    >
+                      Open Version v{dataset.currentVersion.versionNumber}
+                    </Link>
+                  )}
+                </div>
                 {dataset.currentVersion ? (
                   <dl className="mt-4 space-y-2 text-sm">
                     <div className="flex justify-between">

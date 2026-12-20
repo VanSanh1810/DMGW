@@ -14,7 +14,7 @@ import { useParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { AppShell, ErrorAlert } from '@/components/app-shell';
 import { adminApi } from '@/lib/api-client';
-import { hasProjectPermission } from '@/lib/rbac';
+import { hasOrgPermission, hasProjectPermission, hasSystemPermission } from '@/lib/rbac';
 import { useAuth } from '@/providers/app-providers';
 import { useWorkspace } from '@/providers/workspace-context';
 
@@ -89,6 +89,10 @@ export default function ProjectDetailPage() {
     Permission.PROJECT_CONFIG_UPDATE,
     orgId,
   );
+  const canReadAudit =
+    hasSystemPermission(me, Permission.AUDIT_READ_SYSTEM) ||
+    hasOrgPermission(me, orgId, Permission.AUDIT_READ_ORG) ||
+    hasProjectPermission(me, projectId, Permission.AUDIT_READ, orgId);
 
   const membersQuery = useQuery({
     queryKey: ['project-members', projectId],
@@ -236,6 +240,15 @@ export default function ProjectDetailPage() {
                 >
                   Data Sources
                 </Link>
+                {canReadAudit && (
+                  <Link
+                    href={`/projects/${projectId}/audit`}
+                    data-testid="link-project-audit"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Audit History
+                  </Link>
+                )}
                 {canUpdateProject && !isEditingProject && (
                   <button
                     type="button"

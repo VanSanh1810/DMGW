@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { JsonLoggerService } from './core/common/json-logger.service';
 import { DatabaseModule } from './core/infrastructure/database/database.module';
 import { DuckDbModule } from './core/infrastructure/duckdb/duckdb.module';
+import { IdempotencyService } from './core/infrastructure/idempotency/idempotency.module';
 import { buildBullMqConnectionOptions } from './core/infrastructure/queue/queue.module';
 import { RedisModule } from './core/infrastructure/redis/redis.module';
 import { S3Module } from './core/infrastructure/s3/s3.module';
@@ -49,6 +50,7 @@ import {
   ],
   providers: [
     JsonLoggerService,
+    IdempotencyService,
     AuditFacade,
     WorkspaceFacade,
     ConfigFacade,

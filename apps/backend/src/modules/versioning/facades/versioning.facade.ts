@@ -138,6 +138,19 @@ export class VersioningFacade {
     };
   }
 
+  async resolveDatasetIdForVersion(
+    versionId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ datasetId: datasetVersions.datasetId })
+      .from(datasetVersions)
+      .where(eq(datasetVersions.id, versionId))
+      .limit(1);
+    return rows[0]?.datasetId ?? null;
+  }
+
   async publishVersion(
     params: {
       datasetId: string;

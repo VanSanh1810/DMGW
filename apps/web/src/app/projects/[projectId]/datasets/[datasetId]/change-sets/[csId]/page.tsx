@@ -303,15 +303,16 @@ export default function ChangeSetDetailPage() {
                     : `#${cs.schemaVersionId}`}
                 </span>
                 {cs.status === ChangeSetStatus.APPLIED && cs.appliedDatasetVersionId && (
-                  <span
+                  <Link
+                    href={`/projects/${projectId}/datasets/${datasetId}/versions/${cs.appliedDatasetVersionId}`}
                     data-testid="cs-applied-version"
-                    className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700"
+                    className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 hover:bg-emerald-200"
                   >
                     Applied:{' '}
                     {cs.appliedDatasetVersionNumber != null
                       ? `v${cs.appliedDatasetVersionNumber}`
                       : `#${cs.appliedDatasetVersionId}`}
-                  </span>
+                  </Link>
                 )}
               </div>
               <p className="mt-2 text-xs text-slate-500">

@@ -25,7 +25,7 @@ import {
   type ValidationRuleType,
   type ValidationSeverity,
 } from '@dmgw/shared';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, lt, ne, sql } from 'drizzle-orm';
 import {
   DatabaseService,
@@ -45,6 +45,7 @@ import { VersioningFacade } from '../../versioning/facades/versioning.facade';
 export class DatasetFacade {
   constructor(
     private readonly database: DatabaseService,
+    @Inject(forwardRef(() => VersioningFacade))
     private readonly versioningFacade: VersioningFacade,
   ) {}
 

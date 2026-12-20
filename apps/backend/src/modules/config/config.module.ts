@@ -1,5 +1,8 @@
-import { Module, forwardRef } from '@nestjs/common';
-import { IDEMPOTENCY_TTL_RESOLVER } from '../../core/infrastructure/idempotency/idempotency.module';
+import { Module, OnModuleInit, Optional, forwardRef } from '@nestjs/common';
+import {
+  IDEMPOTENCY_TTL_RESOLVER,
+  IdempotencyService,
+} from '../../core/infrastructure/idempotency/idempotency.module';
 import { IamModule } from '../iam/iam.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
 import { ConfigController } from './controllers/config.controller';
@@ -16,4 +19,13 @@ import { ConfigService } from './services/config.service';
   ],
   exports: [ConfigFacade, IDEMPOTENCY_TTL_RESOLVER],
 })
-export class ConfigModule {}
+export class ConfigModule implements OnModuleInit {
+  constructor(
+    private readonly configFacade: ConfigFacade,
+    @Optional() private readonly idempotencyService?: IdempotencyService,
+  ) {}
+
+  onModuleInit(): void {
+    this.idempotencyService?.registerTtlResolver(this.configFacade);
+  }
+}

@@ -20,7 +20,7 @@ import { ChangeSetService } from './services/change-set.service';
   imports: [
     AuditModule,
     forwardRef(() => ConfigModule),
-    VersioningModule,
+    forwardRef(() => VersioningModule),
     forwardRef(() => IamModule),
     forwardRef(() => WorkspaceModule),
     forwardRef(() => DatasetModule),

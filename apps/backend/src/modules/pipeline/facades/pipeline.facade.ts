@@ -29,8 +29,18 @@ import {
 import {
   executionInputs,
   executionOutputs,
+  executions,
   pipelines,
 } from '../../../core/infrastructure/database/schema/pipeline.schema';
+
+export interface RawExecutionProvenance {
+  id: string;
+  pipelineVersionId: string | null;
+  transformerNodeId: string | null;
+  transformationVersionId: string | null;
+  executedBy: string | null;
+  executedAt: string | null;
+}
 
 @Injectable()
 export class PipelineFacade {
@@ -59,5 +69,36 @@ export class PipelineFacade {
       )
       .where(eq(executionInputs.datasetVersionId, supersededInputVersionId));
     return rows.map((r) => r.datasetVersionId);
+  }
+
+  async getExecutionProvenanceById(
+    executionId: string,
+    tx?: TransactionContext,
+  ): Promise<RawExecutionProvenance | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: executions.id,
+        pipelineVersionId: executions.pipelineVersionId,
+        transformerNodeId: executions.transformerNodeId,
+        transformationVersionId: executions.transformationVersionId,
+        publishedBy: executions.publishedBy,
+        publishedAt: executions.publishedAt,
+      })
+      .from(executions)
+      .where(eq(executions.id, executionId))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) return null;
+
+    return {
+      id: row.id,
+      pipelineVersionId: row.pipelineVersionId,
+      transformerNodeId: row.transformerNodeId,
+      transformationVersionId: row.transformationVersionId,
+      executedBy: row.publishedBy,
+      executedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    };
   }
 }

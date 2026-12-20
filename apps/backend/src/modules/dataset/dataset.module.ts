@@ -16,7 +16,7 @@ import { SchemasService } from './services/schemas.service';
   imports: [
     forwardRef(() => WorkspaceModule),
     AuditModule,
-    VersioningModule,
+    forwardRef(() => VersioningModule),
     forwardRef(() => ChangeManagementModule),
   ],
   controllers: [DatasetsController, DataSourcesController, SchemasController],

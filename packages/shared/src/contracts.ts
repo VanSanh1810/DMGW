@@ -553,6 +553,8 @@ export interface AuditEventDto {
   projectId: BigIntId | null;
   actorType: AuditActorType;
   actorId: BigIntId | null;
+  actorName?: string | null;
+  actorEmail?: string | null;
   systemActorName: string | null;
   action: string;
   resourceType: string;
@@ -562,6 +564,20 @@ export interface AuditEventDto {
   reason: string | null;
   correlationId: string | null;
   createdAt: string;
+}
+
+export interface AuditEventListQueryDto extends OffsetPaginationQuery {
+  projectId?: BigIntId;
+  organizationId?: BigIntId;
+  resourceType?: string;
+  resourceId?: BigIntId;
+  actorType?: AuditActorType;
+  actorId?: BigIntId;
+  systemActorName?: string;
+  action?: string;
+  correlationId?: string;
+  from?: string;
+  to?: string;
 }
 
 // --- Health DTO ---
@@ -1163,4 +1179,134 @@ export interface DatasetVersionChangeSummaryDto {
   unchangedCount: number;
   totalRecordCount: number;
   changeRequestIds: BigIntId[];
+}
+
+// --- Phase 5: Versioning & Audit DTOs ---
+
+export const IDEMPOTENCY_CLEANUP_JOB = 'idempotency-cleanup' as const;
+
+export interface DatasetVersionDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  versionNumber: number;
+  parentVersionId: BigIntId | null;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  operationType: DatasetVersionOperationType;
+  sourceChangeRequestId: BigIntId | null;
+  sourceChangeSetId: BigIntId | null;
+  sourceExecutionId: BigIntId | null;
+  transformationVersionId: BigIntId | null;
+  contentHash: string;
+  recordCount: number;
+  status: DatasetVersionStatus;
+  isOutdated: boolean;
+  outdatedAt: string | null;
+  changeSummary: DatasetVersionChangeSummaryDto | Record<string, unknown> | null;
+  createdBy: BigIntId;
+  createdByName?: string;
+  createdByEmail?: string;
+  createdAt: string;
+}
+
+export interface DatasetVersionChangeRequestProvenanceDto {
+  id: BigIntId;
+  sourceType: ChangeRequestSourceType;
+  status: ChangeRequestStatus;
+  requesterId: BigIntId;
+  requesterName?: string;
+  requesterEmail?: string;
+  requestReason: string;
+  sourceBatchId: BigIntId | null;
+  reconciliationId: BigIntId | null;
+  submittedAt: string | null;
+  createdAt: string;
+  itemsQueryEndpoint: string;
+}
+
+export interface DatasetVersionChangeSetProvenanceDto {
+  id: BigIntId;
+  status: ChangeSetStatus;
+  createdBy: BigIntId;
+  createdByName?: string;
+  createdByEmail?: string;
+  submittedAt: string | null;
+  createdAt: string;
+  appliedChangeRequests: DatasetVersionChangeRequestProvenanceDto[];
+}
+
+export interface DatasetVersionExecutionProvenanceDto {
+  id: BigIntId;
+  pipelineVersionId: BigIntId | null;
+  transformerNodeId: BigIntId | null;
+  transformationVersionId: BigIntId | null;
+  executedBy: BigIntId | null;
+  executedByName?: string;
+  executedAt: string | null;
+}
+
+export interface DatasetVersionProvenanceDto {
+  operationType: DatasetVersionOperationType;
+  changeRequest: DatasetVersionChangeRequestProvenanceDto | null;
+  changeSet: DatasetVersionChangeSetProvenanceDto | null;
+  execution: DatasetVersionExecutionProvenanceDto | null;
+}
+
+export interface DatasetVersionDetailDto extends DatasetVersionDto {
+  parentVersion: DatasetVersionSummaryDto | null;
+  schemaVersion: DatasetSchemaVersionDto;
+  provenance: DatasetVersionProvenanceDto;
+}
+
+export interface DatasetVersionChangesDto {
+  versionId: BigIntId;
+  datasetId: BigIntId;
+  versionNumber: number;
+  parentVersionId: BigIntId | null;
+  parentVersion: DatasetVersionSummaryDto | null;
+  schemaVersionId: BigIntId;
+  schemaVersionNumber?: number;
+  schemaChangedFromParent: boolean;
+  operationType: DatasetVersionOperationType;
+  changeSummary: DatasetVersionChangeSummaryDto | Record<string, unknown> | null;
+  provenance: DatasetVersionProvenanceDto;
+}
+
+export type VersionRowFilterOp =
+  | 'EQ'
+  | 'NEQ'
+  | 'IN'
+  | 'CONTAINS'
+  | 'GTE'
+  | 'LTE'
+  | 'IS_NULL'
+  | 'IS_NOT_NULL';
+
+export interface VersionRowFilterDto {
+  field: string;
+  op: VersionRowFilterOp;
+  value?: string | number | boolean | Array<string | number | boolean> | null;
+}
+
+export interface VersionRowSortDto {
+  field: string;
+  direction: 'ASC' | 'DESC';
+}
+
+export interface QueryVersionRowsRequestDto {
+  page?: number;
+  limit?: number;
+  columns?: string[];
+  sort?: VersionRowSortDto[];
+  filters?: VersionRowFilterDto[];
+  search?: string;
+}
+
+export interface QueryVersionRowsResponseDto {
+  versionId: BigIntId;
+  datasetId: BigIntId;
+  schemaVersionId: BigIntId;
+  businessKeyColumns: string[];
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
 }

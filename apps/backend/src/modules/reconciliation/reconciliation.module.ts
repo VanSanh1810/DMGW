@@ -16,7 +16,7 @@ import { ReconciliationService } from './services/reconciliation.service';
   imports: [
     forwardRef(() => DatasetModule),
     IntakeModule,
-    VersioningModule,
+    forwardRef(() => VersioningModule),
     forwardRef(() => ChangeManagementModule),
     ConfigModule,
     AuditModule,

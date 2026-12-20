@@ -31,7 +31,9 @@ export interface QueryAuditEventsFilter {
   projectId?: string;
   resourceType?: string;
   resourceId?: string;
+  actorType?: AuditActorType;
   actorId?: string;
+  systemActorName?: string;
   action?: string;
   correlationId?: string;
   from?: Date;
@@ -89,8 +91,14 @@ export class AuditFacade {
     if (filter.resourceId) {
       conditions.push(eq(auditEvents.resourceId, filter.resourceId));
     }
+    if (filter.actorType) {
+      conditions.push(eq(auditEvents.actorType, filter.actorType));
+    }
     if (filter.actorId) {
       conditions.push(eq(auditEvents.actorId, filter.actorId));
+    }
+    if (filter.systemActorName) {
+      conditions.push(eq(auditEvents.systemActorName, filter.systemActorName));
     }
     if (filter.action) {
       conditions.push(eq(auditEvents.action, filter.action));
@@ -126,6 +134,20 @@ export class AuditFacade {
       items: rows.map((r) => this.toDto(r)),
       total: countRows[0]?.count ?? 0,
     };
+  }
+
+  async getEventById(
+    eventId: string,
+    tx?: TransactionContext,
+  ): Promise<AuditEventDto | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.id, eventId))
+      .limit(1);
+
+    return rows[0] ? this.toDto(rows[0]) : null;
   }
 
   private toDto(row: typeof auditEvents.$inferSelect): AuditEventDto {

@@ -35,6 +35,19 @@
 | `v1.2` | [CONFLICTS_v1.2_phase2.md](conflicts/CONFLICTS_v1.2_phase2.md) | Phase 2 (`intake`, `data-heavy` Worker, Screens 8–9 UI) | **APPROVED** (2026-12-20) | `CONFLICT-08`..`11` approved with **Option A** (CSV BOM Error Report, `SourceScopeDto`, real `REFERENCE` Parquet lookup, offline `.xlsx` via `exceljs`); `INFO-08`..`11` approved. |
 | `v1.3` | [CONFLICTS_v1.3_phase3.md](conflicts/CONFLICTS_v1.3_phase3.md) | Phase 3 (`reconciliation`, `data-heavy` Worker, `httpfs` Diff Query, Screens 9–11 UI) | **APPROVED** (2026-12-20) | `CONFLICT-12`..`15` approved with **Option A** (auto Import CR `DRAFT`, 3-way competing CR conflicts, 8-col Diff Parquet via `httpfs`, additive list endpoints & `@Idempotent`); `INFO-12`..`15` approved. |
 | `v1.4` | [CONFLICTS_v1.4_phase4.md](conflicts/CONFLICTS_v1.4_phase4.md) | Phase 4 (`change-management`, Two-Phase Async Commit, CS Validation/Merge, Zombie Lock Rescue, Screens 12–13 UI) | **APPROVED** (2026-12-20) | `CONFLICT-16`..`19` approved with **Option A** (Manual CR payload & validation timing, CS cross-CR precedence w/ resolved conflicts, standalone Approve guard + `DELETE_CANDIDATE` & persisted Completeness Audit, unified `items/query` + native typed Parquet); `INFO-16`..`18` approved. |
+| `v1.5` | [CONFLICTS_v1.5_phase5.md](conflicts/CONFLICTS_v1.5_phase5.md) | Phase 5 (`versioning`, `audit`, `idempotency`, `@dmgw/shared`, Screens 5 & 20 UI) | **APPROVED** (2026-12-20) | `CONFLICT-20`..`23` approved with **Option A** (Data Viewer filter/projection contract, `/versions/:id/changes` provenance vs Parquet diff, Audit query aliases/`:eventId`/UI routes, `AC-26` `IDEMPOTENCY_TTL_RESOLVER` DI fix & `IDEMPOTENCY_CLEANUP_JOB`); `INFO-19`..`21` approved. |
+
+---
+
+## Phase 5 Approved Summary (v1.5 — 2026-12-20)
+
+All 4 Phase 5 conflicts & 3 Protected Core / Facade notes were approved by Human with **Option A** (full archive in [conflicts/CONFLICTS_v1.5_phase5.md](conflicts/CONFLICTS_v1.5_phase5.md)):
+
+- **CONFLICT-20 — APPROVED (Option A):** `POST /versions/:versionId/rows/query` supports `page`, `limit` (enforced from `ConfigFacade` `pagination.data_max_limit` = 200), `columns?` projection, `sort?` (default `businessKeyColumns ASC`, forbids `JSON`), `filters?` (`EQ|NEQ|IN|CONTAINS|GTE|LTE|IS_NULL|IS_NOT_NULL` strictly schema-allowlisted & SQLi-escaped), `search?` (escaped `ILIKE` on BK); returns `{ versionId, datasetId, schemaVersionId, businessKeyColumns, columns, rows }` + `meta`; handles 0-row Parquet cleanly.
+- **CONFLICT-21 — APPROVED (Option A):** `GET /versions/:versionId/changes` returns fast deterministic metadata (`changeSummary`, `parentVersion`, `schemaChangedFromParent`, hydrated CR/CS/Execution provenance with `itemsQueryEndpoint` links) without synchronous full Parquet-to-Parquet join on API Server.
+- **CONFLICT-22 — APPROVED (Option A):** `GET /audit-events` preserves Phase 0 compatibility, adds `actorType`/`systemActorName`, dynamic `ConfigFacade` pagination ceiling, additive param aliases (`entityType`, `entityId`, `fromDate`, `toDate`), `actorName`/`actorEmail` hydration via `IamFacade`; adds `GET /audit-events/:eventId` with scope RBAC + anti-IDOR; UI Screen 20 exposed at both `/admin/audit` and `/projects/[projectId]/audit`.
+- **CONFLICT-23 — APPROVED (Option A):** Fix `IDEMPOTENCY_TTL_RESOLVER` via `IdempotencyService.registerTtlResolver()` called from `ConfigModule.onModuleInit`; add `cleanupExpiredKeys()` + `IDEMPOTENCY_CLEANUP_JOB` (3600s repeatable on `maintenance` queue, keeping `WorkerAppModule` 0-controller); 90-day Retention deferred to Phase 8.
+- **INFO-19..21 — APPROVED:** 1-line `'datasetVersion'` in `ResourceScopeType`; additive `IdempotencyService`/Worker wiring; additive `@dmgw/shared` contracts & read-only provenance Facades + `forwardRef(() => VersioningModule)`.
 
 ---
 

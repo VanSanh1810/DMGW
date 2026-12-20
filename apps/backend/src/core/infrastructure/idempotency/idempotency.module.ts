@@ -15,7 +15,7 @@ import {
   applyDecorators,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, lte } from 'drizzle-orm';
 import { type Response } from 'express';
 import { Observable, from, of } from 'rxjs';
 import { catchError, mergeMap } from 'rxjs/operators';
@@ -69,8 +69,12 @@ export class IdempotencyService {
     private readonly database: DatabaseService,
     @Optional()
     @Inject(IDEMPOTENCY_TTL_RESOLVER)
-    private readonly ttlResolver?: IdempotencyTtlResolver,
+    private ttlResolver?: IdempotencyTtlResolver,
   ) {}
+
+  registerTtlResolver(resolver: IdempotencyTtlResolver): void {
+    this.ttlResolver = resolver;
+  }
 
   async begin(params: {
     idempotencyKey: string;
@@ -183,6 +187,14 @@ export class IdempotencyService {
           eq(idempotencyKeys.status, IdempotencyStatus.IN_PROGRESS),
         ),
       );
+  }
+
+  async cleanupExpiredKeys(now = new Date()): Promise<number> {
+    const deleted = await this.database.db
+      .delete(idempotencyKeys)
+      .where(lte(idempotencyKeys.expiresAt, now))
+      .returning({ id: idempotencyKeys.id });
+    return deleted.length;
   }
 }
 
