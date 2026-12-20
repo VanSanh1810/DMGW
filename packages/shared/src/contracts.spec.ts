@@ -5,6 +5,7 @@ import {
   Permission,
   RbacScope,
   RoleCode,
+  SchemaFieldDataType,
 } from './index';
 
 describe('@dmgw/shared RBAC & Config baseline contracts', () => {
@@ -38,5 +39,17 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
         expect(cfg.maxCeilingValue).toBeNull();
       }
     }
+  });
+
+  it('exports all 7 canonical SchemaFieldDataType values (CONFLICT-06)', () => {
+    expect(Object.values(SchemaFieldDataType)).toEqual([
+      'STRING',
+      'INTEGER',
+      'DECIMAL',
+      'BOOLEAN',
+      'DATE',
+      'TIMESTAMP',
+      'JSON',
+    ]);
   });
 });

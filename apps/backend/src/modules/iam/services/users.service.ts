@@ -9,9 +9,12 @@ import {
 } from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { type SQL, and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
-import { DatabaseService } from '../../../core/infrastructure/database/database.service';
+import {
+  DatabaseService,
+  type TransactionContext,
+} from '../../../core/infrastructure/database/database.service';
 import {
   refreshTokens,
   userSystemRoles,
@@ -60,8 +63,11 @@ export class UsersService {
         .where(where),
     ]);
 
+    const items = await this.attachSystemRoles(
+      rows.map((r) => this.iamFacade.toUserSummary(r)),
+    );
     return {
-      items: rows.map((r) => this.iamFacade.toUserSummary(r)),
+      items,
       total: countRows[0]?.count ?? 0,
     };
   }
@@ -135,7 +141,8 @@ export class UsersService {
         tx,
       );
 
-      return this.iamFacade.toUserSummary(created);
+      const [withRoles] = await this.attachSystemRoles([this.iamFacade.toUserSummary(created)], tx);
+      return withRoles!;
     });
   }
 
@@ -221,7 +228,39 @@ export class UsersService {
         tx,
       );
 
-      return this.iamFacade.toUserSummary(updated);
+      const [withRoles] = await this.attachSystemRoles([this.iamFacade.toUserSummary(updated)], tx);
+      return withRoles!;
     });
+  }
+
+  private async attachSystemRoles(
+    summaries: UserSummaryDto[],
+    tx?: TransactionContext,
+  ): Promise<UserSummaryDto[]> {
+    if (summaries.length === 0) return summaries;
+    const db = this.database.executor(tx);
+    const userIds = summaries.map((u) => u.id);
+    const assignments = await db
+      .select({ userId: userSystemRoles.userId, roleId: userSystemRoles.roleId })
+      .from(userSystemRoles)
+      .where(inArray(userSystemRoles.userId, userIds));
+
+    const roleMap = await this.iamFacade.getRolesByIds(
+      assignments.map((a) => a.roleId),
+      tx,
+    );
+    const byUser = new Map<string, Array<{ id: string; code: string; name: string }>>();
+    for (const a of assignments) {
+      const role = roleMap.get(a.roleId);
+      if (!role) continue;
+      const list = byUser.get(a.userId) ?? [];
+      list.push({ id: role.id, code: role.code, name: role.name });
+      byUser.set(a.userId, list);
+    }
+
+    return summaries.map((u) => ({
+      ...u,
+      systemRoles: byUser.get(u.id) ?? [],
+    }));
   }
 }

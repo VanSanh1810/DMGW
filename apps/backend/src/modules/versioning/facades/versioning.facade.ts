@@ -9,10 +9,20 @@
  * SM-3C MVP GUARD: Never insert dataset_versions with status IN ('DRAFT', 'VALIDATING') in MVP;
  * every DatasetVersion is created directly as PUBLISHED inside an atomic commit transaction.
  */
-import { DatasetVersionStatus, ErrorCode } from '@dmgw/shared';
+import {
+  type DatasetVersionOperationType,
+  DatasetVersionStatus,
+  type DatasetVersionSummaryDto,
+  ErrorCode,
+} from '@dmgw/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { inArray } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
-import { DatabaseService } from '../../../core/infrastructure/database/database.service';
+import {
+  DatabaseService,
+  type TransactionContext,
+} from '../../../core/infrastructure/database/database.service';
+import { datasetVersions } from '../../../core/infrastructure/database/schema/versioning.schema';
 
 @Injectable()
 export class VersioningFacade {
@@ -27,5 +37,46 @@ export class VersioningFacade {
         `SM-3C guard: status '${status}' is reserved and cannot be persisted on dataset_versions in MVP.`,
       );
     }
+  }
+
+  async getVersionSummariesByIds(
+    versionIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, DatasetVersionSummaryDto>> {
+    const result = new Map<string, DatasetVersionSummaryDto>();
+    if (versionIds.length === 0) return result;
+
+    const uniqueIds = Array.from(new Set(versionIds));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: datasetVersions.id,
+        versionNumber: datasetVersions.versionNumber,
+        status: datasetVersions.status,
+        isOutdated: datasetVersions.isOutdated,
+        outdatedAt: datasetVersions.outdatedAt,
+        operationType: datasetVersions.operationType,
+        recordCount: datasetVersions.recordCount,
+        schemaVersionId: datasetVersions.schemaVersionId,
+        createdAt: datasetVersions.createdAt,
+      })
+      .from(datasetVersions)
+      .where(inArray(datasetVersions.id, uniqueIds));
+
+    for (const row of rows) {
+      result.set(row.id, {
+        id: row.id,
+        versionNumber: row.versionNumber,
+        status: row.status as DatasetVersionStatus,
+        isOutdated: row.isOutdated,
+        outdatedAt: row.outdatedAt ? row.outdatedAt.toISOString() : null,
+        operationType: row.operationType as DatasetVersionOperationType,
+        recordCount: row.recordCount,
+        schemaVersionId: row.schemaVersionId,
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+
+    return result;
   }
 }

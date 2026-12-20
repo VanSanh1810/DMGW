@@ -4,6 +4,7 @@ import { type AuthMeResponseDto, type LoginRequestDto } from '@dmgw/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { dmgwApi, getAccessToken, setAccessToken, silentRefresh } from '@/lib/api-client';
+import { WorkspaceProvider } from '@/providers/workspace-context';
 
 interface AuthContextValue {
   me: AuthMeResponseDto | null;
@@ -89,7 +90,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <WorkspaceProvider>{children}</WorkspaceProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

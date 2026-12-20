@@ -1,10 +1,19 @@
 import {
   AuditActorType,
+  DatasetStatus,
+  DatasetVersionOperationType,
+  DatasetVersionStatus,
+  DataSourceStatus,
   EntityStatus,
   MemberStatus,
   RbacScope,
   RuntimeImageStatus,
+  SchemaFieldDataType,
+  SchemaVersionStatus,
   UserStatus,
+  ValidationRuleStatus,
+  ValidationRuleType,
+  ValidationSeverity,
 } from './enums';
 import { ErrorCode } from './errors-and-config';
 import { PermissionCode } from './permissions';
@@ -93,6 +102,7 @@ export interface UserSummaryDto {
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
+  systemRoles?: Array<{ id: BigIntId; code: string; name: string }>;
 }
 
 export interface RoleDto {
@@ -302,6 +312,221 @@ export interface CreateRuntimeImageRequestDto {
 export interface UpdateRuntimeImageRequestDto {
   status?: RuntimeImageStatus;
   isDefault?: boolean;
+}
+
+// --- Dataset, Schema, Validation Rule & DataSource DTOs (Phase 1) ---
+
+export interface DatasetVersionSummaryDto {
+  id: BigIntId;
+  versionNumber: number;
+  status: DatasetVersionStatus;
+  isOutdated: boolean;
+  outdatedAt: string | null;
+  operationType: DatasetVersionOperationType;
+  recordCount: number;
+  schemaVersionId: BigIntId;
+  createdAt: string;
+}
+
+export interface SchemaFieldReferenceConstraintDto {
+  targetDatasetId?: BigIntId;
+  targetDatasetCode?: string;
+  targetField: string;
+}
+
+/**
+ * Canonical column definition for `dataset_schema_versions.fields_definition` (CONFLICT-06).
+ *
+ * - `required`: Whether the column MUST exist in the incoming file/schema.
+ * - `nullable`: Whether cell values for that column are permitted to be `null` / empty.
+ * - `businessKeyColumns` entries MUST have `required: true`, `nullable: false`, and `dataType !== 'JSON'`.
+ */
+export interface SchemaFieldDefinitionDto {
+  name: string;
+  dataType: SchemaFieldDataType;
+  required: boolean;
+  nullable: boolean;
+  defaultValue?: string | number | boolean | null;
+  description?: string | null;
+  referenceConstraint?: SchemaFieldReferenceConstraintDto | null;
+}
+
+export interface ValidationRuleVersionDto {
+  id: BigIntId;
+  validationRuleId: BigIntId;
+  versionNumber: number;
+  severity: ValidationSeverity;
+  ruleConfig: Record<string, unknown>;
+  errorMessageTemplate: string | null;
+  createdBy: BigIntId;
+  createdAt: string;
+}
+
+export interface ValidationRuleDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  code: string;
+  name: string;
+  fieldName: string | null;
+  ruleType: ValidationRuleType;
+  status: ValidationRuleStatus;
+  isFieldNameLocked: boolean;
+  createdBy: BigIntId;
+  createdAt: string;
+  updatedAt: string;
+  latestVersion: ValidationRuleVersionDto | null;
+  versions?: ValidationRuleVersionDto[];
+}
+
+export interface CreateValidationRuleRequestDto {
+  code: string;
+  name: string;
+  fieldName?: string | null;
+  ruleType: ValidationRuleType;
+  severity?: ValidationSeverity;
+  ruleConfig: Record<string, unknown>;
+  errorMessageTemplate?: string | null;
+}
+
+export interface UpdateValidationRuleRequestDto {
+  name?: string;
+  fieldName?: string | null;
+  status?: ValidationRuleStatus;
+}
+
+export interface CreateValidationRuleVersionRequestDto {
+  severity?: ValidationSeverity;
+  ruleConfig: Record<string, unknown>;
+  errorMessageTemplate?: string | null;
+}
+
+export interface SchemaAttachedRuleVersionDto {
+  validationRuleVersionId: BigIntId;
+  validationRuleId: BigIntId;
+  ruleCode: string;
+  ruleName: string;
+  fieldName: string | null;
+  ruleType: ValidationRuleType;
+  ruleStatus: ValidationRuleStatus;
+  versionNumber: number;
+  severity: ValidationSeverity;
+  ruleConfig: Record<string, unknown>;
+  errorMessageTemplate: string | null;
+}
+
+export interface DatasetSchemaVersionSummaryDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  versionNumber: number;
+  status: SchemaVersionStatus;
+  businessKeyColumns: string[];
+  fieldCount: number;
+  ruleCount: number;
+  changeNote: string | null;
+  activatedBy: BigIntId | null;
+  activatedAt: string | null;
+  createdBy: BigIntId;
+  createdAt: string;
+}
+
+export interface DatasetSchemaVersionDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  versionNumber: number;
+  status: SchemaVersionStatus;
+  fieldsDefinition: SchemaFieldDefinitionDto[];
+  businessKeyColumns: string[];
+  validationRuleVersionIds: BigIntId[];
+  validationRules: SchemaAttachedRuleVersionDto[];
+  changeNote: string | null;
+  activatedBy: BigIntId | null;
+  activatedAt: string | null;
+  createdBy: BigIntId;
+  createdAt: string;
+}
+
+export interface CreateDatasetSchemaRequestDto {
+  fieldsDefinition: SchemaFieldDefinitionDto[];
+  businessKeyColumns: string[];
+  validationRuleVersionIds?: BigIntId[];
+  changeNote?: string | null;
+}
+
+export interface UpdateDatasetSchemaRequestDto {
+  fieldsDefinition?: SchemaFieldDefinitionDto[];
+  businessKeyColumns?: string[];
+  validationRuleVersionIds?: BigIntId[];
+  changeNote?: string | null;
+}
+
+export interface ActivateDatasetSchemaResponseDto {
+  schemaVersion: DatasetSchemaVersionDto;
+  previousActiveSchemaVersionId: BigIntId | null;
+  unavailableChangeRequestCount: number;
+  unavailableChangeSetCount: number;
+}
+
+export interface DatasetDto {
+  id: BigIntId;
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  domainType: string;
+  description: string | null;
+  status: DatasetStatus;
+  currentVersionId: BigIntId | null;
+  activeSchemaVersionId: BigIntId | null;
+  isBusinessKeyLocked: boolean;
+  hasPendingCommit: boolean;
+  isOutdated: boolean;
+  currentVersion: DatasetVersionSummaryDto | null;
+  activeSchemaVersion: DatasetSchemaVersionSummaryDto | null;
+  createdBy: BigIntId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateDatasetRequestDto {
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  domainType: string;
+  description?: string | null;
+}
+
+export interface UpdateDatasetRequestDto {
+  name?: string;
+  domainType?: string;
+  description?: string | null;
+  status?: DatasetStatus;
+}
+
+export interface DataSourceDto {
+  id: BigIntId;
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  sourceType: string;
+  description: string | null;
+  status: DataSourceStatus;
+  createdBy: BigIntId;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateDataSourceRequestDto {
+  projectId: BigIntId;
+  code: string;
+  name: string;
+  sourceType: string;
+  description?: string | null;
+}
+
+export interface UpdateDataSourceRequestDto {
+  name?: string;
+  sourceType?: string;
+  description?: string | null;
+  status?: DataSourceStatus;
 }
 
 // --- Audit DTOs ---

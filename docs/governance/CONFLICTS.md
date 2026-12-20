@@ -31,6 +31,18 @@
 | Version | File | Scope | Status | Summary |
 | --- | --- | --- | --- | --- |
 | `v1.0` | [CONFLICTS_v1.0_phase0.md](conflicts/CONFLICTS_v1.0_phase0.md) | Phase 0 (`iam`, `workspace`, `config`, `audit`, `db:seed`) | **RESOLVED** (2026-12-20) | `CONFLICT-01`..`04` approved with **Option A**; `INFO-01`..`04` confirmed. |
+| `v1.1` | [CONFLICTS_v1.1_phase1.md](conflicts/CONFLICTS_v1.1_phase1.md) | Phase 1 (`dataset`, `@dmgw/shared`, Foundation UI) | **APPROVED** (2026-12-20) | `CONFLICT-05`..`07` approved with **Option A** (+ fieldName immutability, no-JSON BK, required/nullable JSDoc, real `ChangeManagementFacade` UNAVAILABLE); `INFO-05`..`07` approved. |
+
+---
+
+## Phase 1 Approved Summary (v1.1 — 2026-12-20)
+
+All 3 Phase 1 conflicts & 3 traceability notes were approved by Human with **Option A** (full archive in [conflicts/CONFLICTS_v1.1_phase1.md](conflicts/CONFLICTS_v1.1_phase1.md)):
+
+- **CONFLICT-05 — APPROVED (Option A):** Added `PATCH /datasets/:datasetId/schemas/:schemaVersionId` (DRAFT only, enforces BK lock) and `PATCH /datasets/:datasetId/validation-rules/:ruleId` (locks `fieldName` with `409 INVALID_STATE_TRANSITION` if any rule version is attached to an `ACTIVE`/`ARCHIVED` schema; only `name`/`status` editable).
+- **CONFLICT-06 — APPROVED (Option A):** Canonical `SchemaFieldDataType` & `SchemaFieldDefinitionDto` in `@dmgw/shared` with explicit JSDoc distinguishing `required` (column presence) vs `nullable` (null cell value), forbidding `dataType === 'JSON'` in `businessKeyColumns`, and requiring BK columns to have `required: true, nullable: false`.
+- **CONFLICT-07 — APPROVED (Option A):** `@Idempotent({ required: false })` on 6 `dataset` POST endpoints with atomic `markCompleted(..., tx)` in the same `TransactionContext`; Frontend proactively sends `Idempotency-Key` on create/activate actions.
+- **INFO-05..07 — APPROVED:** Minimal additive Protected Core amendments (`@dmgw/shared`, 2-line `ResourceScopeType` union); full real implementation + integration test for `ChangeManagementFacade.markOpenItemsUnavailableBySchemaChange(..., tx)`; preserve Phase 0 `smoke-auth.spec.ts` `data-testid`s on `/`.
 
 ---
 

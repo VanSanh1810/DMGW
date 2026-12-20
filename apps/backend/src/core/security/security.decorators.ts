@@ -12,6 +12,8 @@ export type ResourceScopeType =
   | 'project'
   | 'dataset'
   | 'dataSource'
+  | 'schemaVersion'
+  | 'validationRule'
   | 'pipeline'
   | 'changeRequest'
   | 'changeSet';

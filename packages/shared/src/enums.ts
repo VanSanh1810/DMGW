@@ -89,6 +89,18 @@ export const SchemaVersionStatus = {
 } as const;
 export type SchemaVersionStatus = (typeof SchemaVersionStatus)[keyof typeof SchemaVersionStatus];
 
+export const SchemaFieldDataType = {
+  STRING: 'STRING',
+  INTEGER: 'INTEGER',
+  DECIMAL: 'DECIMAL',
+  BOOLEAN: 'BOOLEAN',
+  DATE: 'DATE',
+  TIMESTAMP: 'TIMESTAMP',
+  JSON: 'JSON',
+} as const;
+export type SchemaFieldDataType =
+  (typeof SchemaFieldDataType)[keyof typeof SchemaFieldDataType];
+
 export const ValidationRuleType = {
   REQUIRED: 'REQUIRED',
   DATA_TYPE: 'DATA_TYPE',
