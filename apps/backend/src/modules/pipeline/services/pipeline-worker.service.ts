@@ -1,13 +1,21 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import {
+  ArtifactCleanupReason,
   AuditActorType,
+  DatasetStatus,
+  EXEC_TEST_REDIS_KEY_PREFIX,
+  EXEC_TEST_TTL_SEC,
   LogStreamType,
   RuntimeImageStatus,
   SystemConfigKey,
+  type TransformRunJobPayload,
+  type TransformationDraftOutputValidationSummaryDto,
+  type TransformationInputContract,
+  type TransformationOutputContract,
   TransformationRunMode,
   TransformationRunStatus,
-  type TransformRunJobPayload,
+  ValidationSeverity,
 } from '@dmgw/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
@@ -16,10 +24,17 @@ import { JsonLoggerService } from '../../../core/common/json-logger.service';
 import { getEnv } from '../../../core/config/env';
 import { DatabaseService } from '../../../core/infrastructure/database/database.service';
 import {
+  pipelineNodes,
+  transformationDraftInputs,
+  transformationDraftOutputs,
+  transformationDrafts,
   transformationRunLogs,
   transformationRuns,
   transformationVersions,
 } from '../../../core/infrastructure/database/schema/pipeline.schema';
+import { DuckDbEphemeralFactory } from '../../../core/infrastructure/duckdb/duckdb.module';
+import { RedisService } from '../../../core/infrastructure/redis/redis.module';
+import { ArtifactCleanupService } from '../../../core/infrastructure/s3/artifact-cleanup.service';
 import { S3Service } from '../../../core/infrastructure/s3/s3.module';
 import { resolveSandboxWorkRoot } from '../../../core/infrastructure/sandbox/sandbox-path.helper';
 import {
@@ -28,7 +43,14 @@ import {
 } from '../../../core/infrastructure/sandbox/sandbox-runner.port';
 import { AuditFacade } from '../../audit/facades/audit.facade';
 import { ConfigFacade } from '../../config/facades/config.facade';
+import { DatasetFacade } from '../../dataset/facades/dataset.facade';
+import { IntakeFacade } from '../../intake/facades/intake.facade';
 import { VersioningFacade } from '../../versioning/facades/versioning.facade';
+import {
+  extractExecTestPreview,
+  loadParquetIntoRawBatchTable,
+  materializeCanonicalParquet,
+} from './pipeline-output-materializer.helper';
 
 const SYSTEM_ACTOR_NAME = 'TRANSFORM_EXEC_WORKER';
 const MAX_RUN_LOG_BYTES = 2 * 1024 * 1024;
@@ -68,6 +90,11 @@ export class PipelineWorkerService {
     private readonly logger: JsonLoggerService,
     @Inject(SANDBOX_RUNNER_PORT)
     private readonly sandboxRunner: SandboxRunnerPort,
+    private readonly redisService: RedisService,
+    private readonly duckDbFactory: DuckDbEphemeralFactory,
+    private readonly datasetFacade: DatasetFacade,
+    private readonly intakeFacade: IntakeFacade,
+    private readonly artifactCleanupService: ArtifactCleanupService,
   ) {}
 
   async processTransformationRun(
@@ -160,7 +187,9 @@ export class PipelineWorkerService {
       let runtimeImageTag: string;
       let outputsDir: string;
       const dependencyManifest = (version.dependencyManifest ?? {}) as Record<string, string>;
-      const outputContract = (version.outputContract ?? {}) as Record<string, unknown>;
+      const inputContract = (version.inputContract ?? {}) as TransformationInputContract;
+      const outputContract = (version.outputContract ?? {}) as TransformationOutputContract;
+      const inputVersionsSnapshot = (run.inputVersionsSnapshot ?? {}) as Record<string, string>;
 
       try {
         const isExecTest = run.runMode === TransformationRunMode.EXEC_TEST;
@@ -212,7 +241,6 @@ export class PipelineWorkerService {
           await fs.chmod(outputsDir, 0o777);
         }
 
-        const inputVersionsSnapshot = (run.inputVersionsSnapshot ?? {}) as Record<string, string>;
         const inputsMap: Record<string, string> = {};
         for (const [inputName, versionId] of Object.entries(inputVersionsSnapshot)) {
           const ver = await this.versioningFacade.getVersionById(versionId);
@@ -406,14 +434,29 @@ export class PipelineWorkerService {
           return { runId: run.id, status: TransformationRunStatus.FAILED };
         }
 
-        await this.finalizeRun({
-          runId: run.id,
+        if (run.runMode === TransformationRunMode.EXEC_TEST) {
+          return await this.handleExecTestSuccess({
+            run,
+            version,
+            payload,
+            meta,
+            outputsDir,
+            outputContract,
+          });
+        }
+
+        return await this.handleExecuteSuccess({
+          run,
+          version,
           payload,
-          status: TransformationRunStatus.SUCCESS,
-          errorSummary: null,
-          auditAction: 'TRANSFORMATION_RUN_SUCCEEDED',
+          meta,
+          outputsDir,
+          runtimeImageTag,
+          dependencyManifest,
+          inputContract,
+          outputContract,
+          inputVersionsSnapshot,
         });
-        return { runId: run.id, status: TransformationRunStatus.SUCCESS };
       }
 
       const errorSummary = buildExitCodeErrorSummary(
@@ -546,6 +589,395 @@ export class PipelineWorkerService {
         tx,
       );
     });
+  }
+
+  private async handleExecTestSuccess(params: {
+    run: typeof transformationRuns.$inferSelect;
+    version: typeof transformationVersions.$inferSelect;
+    payload: TransformRunJobPayload;
+    meta: { jobId: string };
+    outputsDir: string;
+    outputContract: TransformationOutputContract;
+  }): Promise<{ runId: string; status: TransformationRunStatus }> {
+    try {
+      const preview = await this.duckDbFactory.runWithEphemeralDb(
+        `${params.meta.jobId}-preview`,
+        (duckCtx) =>
+          extractExecTestPreview({
+            conn: duckCtx.conn,
+            outputsDir: params.outputsDir,
+            outputContract: params.outputContract,
+            runId: params.run.id,
+            transformationVersionId: params.version.id,
+          }),
+      );
+
+      await this.redisService.client.set(
+        `${EXEC_TEST_REDIS_KEY_PREFIX}${params.run.id}`,
+        JSON.stringify(preview),
+        'EX',
+        EXEC_TEST_TTL_SEC,
+      );
+
+      await this.finalizeRun({
+        runId: params.run.id,
+        payload: params.payload,
+        status: TransformationRunStatus.SUCCESS,
+        errorSummary: null,
+        auditAction: 'TRANSFORMATION_RUN_SUCCEEDED',
+      });
+      return { runId: params.run.id, status: TransformationRunStatus.SUCCESS };
+    } catch (err) {
+      const reason = truncate(
+        err instanceof Error ? err.message : 'Failed to extract EXEC_TEST preview',
+      );
+      await this.finalizeRun({
+        runId: params.run.id,
+        payload: params.payload,
+        status: TransformationRunStatus.SYSTEM_ERROR,
+        errorSummary: reason,
+        auditAction: 'TRANSFORMATION_RUN_SYSTEM_ERROR',
+      });
+      throw new UnrecoverableError(reason);
+    }
+  }
+
+  private async handleExecuteSuccess(params: {
+    run: typeof transformationRuns.$inferSelect;
+    version: typeof transformationVersions.$inferSelect;
+    payload: TransformRunJobPayload;
+    meta: { jobId: string };
+    outputsDir: string;
+    runtimeImageTag: string;
+    dependencyManifest: Record<string, string>;
+    inputContract: TransformationInputContract;
+    outputContract: TransformationOutputContract;
+    inputVersionsSnapshot: Record<string, string>;
+  }): Promise<{ runId: string; status: TransformationRunStatus }> {
+    const rawMaxRecords = await this.configFacade.getSystemConfigValue<number>(
+      SystemConfigKey.DATASET_MAX_RECORDS,
+    );
+    const maxRecords = toPositiveNumber(rawMaxRecords, 500_000);
+    const sortedOutputKeys = Object.keys(params.outputContract).sort();
+
+    interface StagedOutput {
+      outputName: string;
+      targetDatasetId: string;
+      expectedBaseVersionId: string | null;
+      validatedSchemaVersionId: string;
+      canonicalLocalPath: string;
+      s3Key: string;
+      contentHash: string;
+      recordCount: number;
+      validationSummary: TransformationDraftOutputValidationSummaryDto;
+    }
+
+    const stagedOutputs: StagedOutput[] = [];
+    const validationReport: Record<string, unknown> = {};
+
+    for (const outputName of sortedOutputKeys) {
+      const entry = params.outputContract[outputName];
+      if (!entry?.targetDatasetId) {
+        await this.finalizeRun({
+          runId: params.run.id,
+          payload: params.payload,
+          status: TransformationRunStatus.FAILED,
+          errorSummary: truncate(`Output '${outputName}' is missing targetDatasetId`),
+          auditAction: 'TRANSFORMATION_RUN_FAILED',
+        });
+        return { runId: params.run.id, status: TransformationRunStatus.FAILED };
+      }
+
+      const [targetDataset, activeSchema] = await Promise.all([
+        this.datasetFacade.getDatasetById(entry.targetDatasetId),
+        this.datasetFacade.getActiveSchemaVersion(entry.targetDatasetId),
+      ]);
+
+      if (!targetDataset || targetDataset.status !== DatasetStatus.ACTIVE || !activeSchema) {
+        await this.finalizeRun({
+          runId: params.run.id,
+          payload: params.payload,
+          status: TransformationRunStatus.FAILED,
+          errorSummary: truncate(
+            `Output '${outputName}' target dataset ${entry.targetDatasetId} is unavailable, inactive, or has no active schema`,
+          ),
+          auditAction: 'TRANSFORMATION_RUN_FAILED',
+        });
+        return { runId: params.run.id, status: TransformationRunStatus.FAILED };
+      }
+
+      if (entry.expectedSchemaVersionId && entry.expectedSchemaVersionId !== activeSchema.id) {
+        await this.finalizeRun({
+          runId: params.run.id,
+          payload: params.payload,
+          status: TransformationRunStatus.FAILED,
+          errorSummary:
+            'Output contract expectedSchemaVersionId does not match target dataset active schema',
+          auditAction: 'TRANSFORMATION_RUN_FAILED',
+        });
+        return { runId: params.run.id, status: TransformationRunStatus.FAILED };
+      }
+
+      const sourceParquetPath = path.join(params.outputsDir, `${outputName}.parquet`);
+      const canonicalLocalPath = path.join(params.outputsDir, `__canonical_${outputName}.parquet`);
+
+      const outcome = await this.duckDbFactory.runWithEphemeralDb(
+        `${params.meta.jobId}-out-${outputName}`,
+        async (duckCtx) => {
+          const { fileHeaders, totalRecords } = await loadParquetIntoRawBatchTable(
+            duckCtx.conn,
+            sourceParquetPath,
+          );
+          const valResult = await this.intakeFacade.validateDuckDbRawBatchTable({
+            conn: duckCtx.conn,
+            jobDir: duckCtx.jobDir,
+            projectId: params.payload.projectId,
+            schema: activeSchema,
+            fileHeaders,
+            totalRecords,
+            maxRecords,
+            datasetFacade: this.datasetFacade,
+            versioningFacade: this.versioningFacade,
+            s3Service: this.s3Service,
+          });
+
+          if (valResult.errorCount > 0) {
+            const ruleBreakdown = valResult.errorSummary.byRule
+              .filter((r) => r.severity === ValidationSeverity.ERROR)
+              .map((r) => `${r.ruleCode}(${r.count})`)
+              .join(', ');
+            return {
+              ok: false as const,
+              errorSummary: truncate(
+                `Output '${outputName}' failed active schema validation (${valResult.errorCount} error(s))${ruleBreakdown ? `: ${ruleBreakdown}` : ''}`,
+              ),
+            };
+          }
+
+          const { recordCount, contentHash } = await materializeCanonicalParquet({
+            conn: duckCtx.conn,
+            sourceParquetPath,
+            targetParquetPath: canonicalLocalPath,
+            schema: activeSchema,
+          });
+
+          return {
+            ok: true as const,
+            recordCount,
+            contentHash,
+            validationSummary: {
+              passed: true,
+              errorCount: 0,
+              warningCount: valResult.warningCount,
+              errorSummary: valResult.errorSummary,
+            },
+          };
+        },
+      );
+
+      if (!outcome.ok) {
+        await this.finalizeRun({
+          runId: params.run.id,
+          payload: params.payload,
+          status: TransformationRunStatus.FAILED,
+          errorSummary: outcome.errorSummary,
+          auditAction: 'TRANSFORMATION_RUN_FAILED',
+        });
+        return { runId: params.run.id, status: TransformationRunStatus.FAILED };
+      }
+
+      const s3Key = `projects/${params.payload.projectId}/datasets/${targetDataset.id}/drafts/${params.run.id}/${outputName}.parquet`;
+      stagedOutputs.push({
+        outputName,
+        targetDatasetId: targetDataset.id,
+        expectedBaseVersionId: targetDataset.currentVersionId ?? null,
+        validatedSchemaVersionId: activeSchema.id,
+        canonicalLocalPath,
+        s3Key,
+        contentHash: outcome.contentHash,
+        recordCount: outcome.recordCount,
+        validationSummary: outcome.validationSummary,
+      });
+      validationReport[outputName] = outcome.validationSummary;
+    }
+
+    const uploadedS3Keys: string[] = [];
+    try {
+      for (const staged of stagedOutputs) {
+        await this.s3Service.uploadFileFromPath(
+          staged.s3Key,
+          staged.canonicalLocalPath,
+          'application/octet-stream',
+        );
+        uploadedS3Keys.push(staged.s3Key);
+      }
+
+      await this.database.withTransaction(async (tx) => {
+        // CONFLICT-28 deterministic lock order: lock pipeline_nodes row FOR UPDATE
+        await tx.db
+          .select({ id: pipelineNodes.id })
+          .from(pipelineNodes)
+          .where(eq(pipelineNodes.id, params.run.transformerNodeId))
+          .for('update')
+          .limit(1);
+
+        const [existingDraft] = await tx.db
+          .select({ id: transformationDrafts.id })
+          .from(transformationDrafts)
+          .where(eq(transformationDrafts.transformerNodeId, params.run.transformerNodeId))
+          .limit(1);
+
+        let replacedDraftId: string | null = null;
+        if (existingDraft) {
+          replacedDraftId = existingDraft.id;
+          const oldOutputs = await tx.db
+            .select({ artifactS3Key: transformationDraftOutputs.artifactS3Key })
+            .from(transformationDraftOutputs)
+            .where(eq(transformationDraftOutputs.draftId, existingDraft.id));
+
+          for (const oldOut of oldOutputs) {
+            await this.artifactCleanupService.recordPendingCleanup(
+              {
+                s3Key: oldOut.artifactS3Key,
+                reasonType: ArtifactCleanupReason.DRAFT_REPLACED,
+              },
+              tx,
+            );
+          }
+
+          await tx.db
+            .delete(transformationDrafts)
+            .where(eq(transformationDrafts.id, existingDraft.id));
+        }
+
+        const [newDraft] = await tx.db
+          .insert(transformationDrafts)
+          .values({
+            transformerNodeId: params.run.transformerNodeId,
+            sourceRunId: params.run.id,
+            pipelineVersionId: params.run.pipelineVersionId,
+            transformationVersionId: params.version.id,
+            runtimeImageTag: params.runtimeImageTag,
+            dependencyManifest: params.dependencyManifest,
+            parameters: params.run.parameters ?? null,
+            outputValidationResult: validationReport,
+            createdBy: params.run.triggeredBy,
+          })
+          .returning({ id: transformationDrafts.id });
+
+        if (!newDraft) {
+          throw new Error(`Failed to insert transformation draft for run ${params.run.id}`);
+        }
+
+        const draftInputValues: Array<{
+          draftId: string;
+          inputName: string;
+          datasetId: string;
+          datasetVersionId: string;
+        }> = [];
+        for (const [inputName, datasetVersionId] of Object.entries(params.inputVersionsSnapshot)) {
+          let datasetId = params.inputContract[inputName]?.datasetId;
+          if (!datasetId) {
+            const ver = await this.versioningFacade.getVersionById(datasetVersionId, tx);
+            datasetId = ver?.datasetId;
+          }
+          if (!datasetId) {
+            throw new Error(`Missing datasetId for draft input '${inputName}'`);
+          }
+          draftInputValues.push({
+            draftId: newDraft.id,
+            inputName,
+            datasetId,
+            datasetVersionId,
+          });
+        }
+        if (draftInputValues.length > 0) {
+          await tx.db.insert(transformationDraftInputs).values(draftInputValues);
+        }
+
+        if (stagedOutputs.length > 0) {
+          await tx.db.insert(transformationDraftOutputs).values(
+            stagedOutputs.map((s) => ({
+              draftId: newDraft.id,
+              outputName: s.outputName,
+              targetDatasetId: s.targetDatasetId,
+              expectedBaseVersionId: s.expectedBaseVersionId,
+              validatedSchemaVersionId: s.validatedSchemaVersionId,
+              artifactS3Key: s.s3Key,
+              contentHash: s.contentHash,
+              recordCount: s.recordCount,
+              validationSummary: s.validationSummary,
+            })),
+          );
+        }
+
+        const now = new Date();
+        await tx.db
+          .update(transformationRuns)
+          .set({
+            status: TransformationRunStatus.SUCCESS,
+            completedAt: now,
+            errorSummary: null,
+            updatedAt: now,
+          })
+          .where(eq(transformationRuns.id, params.run.id));
+
+        await this.auditFacade.recordEvent(
+          {
+            organizationId: params.payload.organizationId,
+            projectId: params.payload.projectId,
+            actorType: AuditActorType.SYSTEM,
+            actorId: null,
+            systemActorName: SYSTEM_ACTOR_NAME,
+            action: 'TRANSFORM_DRAFT_CREATED',
+            resourceType: 'TRANSFORMATION_DRAFT',
+            resourceId: newDraft.id,
+            afterValue: {
+              runId: params.run.id,
+              transformerNodeId: params.run.transformerNodeId,
+              replacedDraftId,
+              outputCount: stagedOutputs.length,
+            },
+            correlationId: params.payload.correlationId ?? null,
+          },
+          tx,
+        );
+      });
+
+      return { runId: params.run.id, status: TransformationRunStatus.SUCCESS };
+    } catch (err) {
+      const reason = truncate(
+        err instanceof Error ? err.message : 'Failed to stage transformation draft',
+      );
+      for (const s3Key of uploadedS3Keys) {
+        try {
+          await this.artifactCleanupService.recordPendingCleanup({
+            s3Key,
+            reasonType: ArtifactCleanupReason.APPLY_FAILED,
+            lastError: reason,
+          });
+        } catch (cleanupErr) {
+          this.logger.warn(
+            JSON.stringify({
+              event: 'DRAFT_CLEANUP_RECORD_FAILED',
+              runId: params.run.id,
+              s3Key,
+              message: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
+            }),
+            'PipelineWorkerService',
+          );
+        }
+      }
+
+      await this.finalizeRun({
+        runId: params.run.id,
+        payload: params.payload,
+        status: TransformationRunStatus.SYSTEM_ERROR,
+        errorSummary: reason,
+        auditAction: 'TRANSFORMATION_RUN_SYSTEM_ERROR',
+      });
+      throw new UnrecoverableError(reason);
+    }
   }
 
   private async verifyOutputs(outputsDir: string, outputKeys: string[]): Promise<string | null> {

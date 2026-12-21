@@ -19,11 +19,17 @@ import {
   DatasetVersionOperationType,
   DatasetVersionStatus,
   DeleteCandidateDecision,
+  EXEC_TEST_MAX_JSON_BYTES,
+  EXEC_TEST_MAX_PREVIEW_ROWS,
+  EXEC_TEST_REDIS_KEY_PREFIX,
+  EXEC_TEST_TTL_SEC,
   EntityStatus,
   FileFormat,
   IDEMPOTENCY_CLEANUP_JOB,
   INTAKE_PROCESS_BATCH_JOB,
   LogStreamType,
+  PipelineEdgeRole,
+  PipelineNodeType,
   SANDBOX_REAPER_JOB,
   TRANSFORM_RUN_JOB,
   TransformationRunMode,
@@ -39,16 +45,33 @@ import {
   type DatasetVersionDetailDto,
   type DatasetVersionDto,
   type ExecTestAcceptedResponseDto,
+  type ExecTestResultDto,
   type ExecTestTransformationRequestDto,
+  type ExecuteTransformationAcceptedResponseDto,
+  type ExecuteTransformationRequestDto,
+  type ExecutionDto,
+  type ExpandLineageRequestDto,
+  type ExpandLineageResponseDto,
+  type InitialLineageResponseDto,
   type PipelineDto,
+  type PipelineGraphDto,
+  type PublishDraftRequestDto,
+  type PublishDraftResponseDto,
+  type QueryDraftOutputRowsResponseDto,
   type QueryVersionRowsRequestDto,
   type QueryVersionRowsResponseDto,
+  type RejectDraftRequestDto,
+  type RejectDraftResponseDto,
+  type RestorePipelineVersionRequestDto,
+  type SavePipelineGraphRequestDto,
   type TransformRunJobPayload,
+  type TransformationDraftDto,
   type TransformationRunDto,
   type TransformationRunLogEntryDto,
   type TransformationRunLogsResponseDto,
   type TransformationVersionDto,
   type TransformerNodeDto,
+  type UpdatePipelineLayoutRequestDto,
   type UpdatePipelineRequestDto,
   ImportMode,
   PERMISSION_CATALOG,
@@ -404,5 +427,197 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
     expect(accepted.status).toBe('QUEUED');
     expect(logsResp.entries).toHaveLength(1);
     expect(cancelResp.run.id).toBe('100');
+  });
+
+  it('exports Phase 7 EXEC_TEST constants, DAG, Draft, Execution, and Lineage DTO shapes', () => {
+    expect(EXEC_TEST_REDIS_KEY_PREFIX).toBe('dmgw:exec-test:');
+    expect(EXEC_TEST_TTL_SEC).toBe(1800);
+    expect(EXEC_TEST_MAX_PREVIEW_ROWS).toBe(100);
+    expect(EXEC_TEST_MAX_JSON_BYTES).toBe(524_288);
+
+    const graph: PipelineGraphDto = {
+      pipelineId: '1',
+      version: {
+        id: '2',
+        pipelineId: '1',
+        versionNumber: 1,
+        status: EntityStatus.ACTIVE,
+        restoredFromVersionId: null,
+        changeNote: 'init',
+        createdBy: '7',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      maxDagNodes: 100,
+      nodes: [
+        {
+          id: '10',
+          nodeKey: 'src_1',
+          nodeType: PipelineNodeType.DATA_NODE,
+          name: 'Source',
+          posX: 0,
+          posY: 0,
+          status: EntityStatus.ACTIVE,
+          datasetId: '20',
+        },
+      ],
+      edges: [
+        {
+          id: '30',
+          sourceNodeId: '10',
+          sourceNodeKey: 'src_1',
+          targetNodeId: '11',
+          targetNodeKey: 'tx_1',
+          edgeRole: PipelineEdgeRole.INPUT,
+          contractKey: 'raw',
+        },
+      ],
+    };
+    const saveReq: SavePipelineGraphRequestDto = {
+      nodes: [{ nodeKey: 'src_1', nodeType: PipelineNodeType.DATA_NODE, name: 'Source', datasetId: '20' }],
+      edges: [{ sourceNodeKey: 'src_1', targetNodeKey: 'tx_1', edgeRole: PipelineEdgeRole.INPUT }],
+    };
+    const layoutReq: UpdatePipelineLayoutRequestDto = {
+      positions: [{ nodeKey: 'src_1', posX: 10, posY: 20 }],
+    };
+    const restoreReq: RestorePipelineVersionRequestDto = { changeNote: 'rollback' };
+    const execTestRes: ExecTestResultDto = {
+      runId: '100',
+      transformationVersionId: '4',
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2026-01-01T00:30:00.000Z',
+      outputs: {
+        clean: {
+          outputName: 'clean',
+          targetDatasetId: '21',
+          rowCount: 1,
+          sampleRowCount: 1,
+          truncated: false,
+          columns: ['id'],
+          rows: [{ id: 1 }],
+        },
+      },
+    };
+    const executeReq: ExecuteTransformationRequestDto = { inputVersions: { raw: '50' } };
+    const executeAccepted: Pick<ExecuteTransformationAcceptedResponseDto, 'status' | 'jobId'> = {
+      jobId: 'job-2',
+      status: 'QUEUED',
+    };
+    const draft: TransformationDraftDto = {
+      id: '200',
+      transformerNodeId: '11',
+      pipelineId: '1',
+      sourceRunId: '100',
+      pipelineVersionId: '2',
+      transformationVersionId: '4',
+      runtimeImageTag: DEFAULT_SANDBOX_IMAGE_TAG,
+      dependencyManifest: { pandas: '2.2.3' },
+      parameters: null,
+      outputValidationResult: { passed: true },
+      createdBy: '7',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      inputs: [{ id: '201', inputName: 'raw', datasetId: '20', datasetVersionId: '50' }],
+      outputs: [
+        {
+          id: '202',
+          outputName: 'clean',
+          targetDatasetId: '21',
+          expectedBaseVersionId: null,
+          currentTargetVersionId: null,
+          validatedSchemaVersionId: '30',
+          currentActiveSchemaVersionId: '30',
+          isTargetVersionChanged: false,
+          isSchemaMismatched: false,
+          artifactS3Key: 'projects/1/datasets/21/drafts/100/clean.parquet',
+          contentHash: 'a'.repeat(64),
+          recordCount: 1,
+          validationSummary: { passed: true, errorCount: 0, warningCount: 0 },
+        },
+      ],
+      staleTargetDatasets: [],
+      schemaMismatchTargets: [],
+    };
+    const pubReq: PublishDraftRequestDto = { expectedDraftId: draft.id };
+    const rejReq: RejectDraftRequestDto = { reason: 'bad output', expectedDraftId: draft.id };
+    const rejResp: RejectDraftResponseDto = {
+      deletedDraftId: draft.id,
+      transformerNodeId: '11',
+      queuedCleanupCount: 1,
+    };
+    const draftRows: QueryDraftOutputRowsResponseDto = {
+      draftId: draft.id,
+      outputName: 'clean',
+      targetDatasetId: '21',
+      schemaVersionId: '30',
+      businessKeyColumns: ['id'],
+      columns: ['id'],
+      rows: [{ id: 1 }],
+    };
+    const execution: ExecutionDto = {
+      id: '300',
+      pipelineVersionId: '2',
+      transformerNodeId: '11',
+      transformationVersionId: '4',
+      sourceRunId: '100',
+      runtimeImageTag: DEFAULT_SANDBOX_IMAGE_TAG,
+      dependencyManifest: { pandas: '2.2.3' },
+      parameters: null,
+      publishedBy: '7',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+      inputs: [{ id: '301', inputName: 'raw', datasetId: '20', datasetVersionId: '50' }],
+      outputs: [{ id: '302', outputName: 'clean', datasetId: '21', datasetVersionId: '51' }],
+    };
+    const pubResp: PublishDraftResponseDto = {
+      execution,
+      publishedOutputs: [
+        {
+          outputName: 'clean',
+          datasetId: '21',
+          datasetVersionId: '51',
+          versionNumber: 1,
+          supersededVersionId: null,
+          unavailableChangeRequestCount: 0,
+          unavailableChangeSetCount: 0,
+          outdatedDownstreamCount: 0,
+        },
+      ],
+    };
+    const expandReq: ExpandLineageRequestDto = { datasetVersionId: '51', direction: 'UPSTREAM' };
+    const expandResp: ExpandLineageResponseDto = {
+      datasetVersionId: '51',
+      direction: 'UPSTREAM',
+      currentDepth: 0,
+      maxDepth: 50,
+      maxExpandNodes: 50,
+      execution: null,
+      upstreamNodes: [],
+      downstreamEdges: [],
+      nextCursor: null,
+      hasMore: false,
+    };
+    const initLineage: InitialLineageResponseDto = {
+      root: {
+        datasetId: '21',
+        datasetVersionId: '51',
+        originType: 'TRANSFORMATION',
+        hasMoreUpstream: false,
+        isDeduplicated: false,
+      },
+      initialExpansion: expandResp,
+    };
+
+    expect(graph.nodes).toHaveLength(1);
+    expect(saveReq.edges).toHaveLength(1);
+    expect(layoutReq.positions).toHaveLength(1);
+    expect(restoreReq.changeNote).toBe('rollback');
+    expect(execTestRes.outputs.clean?.rowCount).toBe(1);
+    expect(executeReq.inputVersions.raw).toBe('50');
+    expect(executeAccepted.status).toBe('QUEUED');
+    expect(pubReq.expectedDraftId).toBe('200');
+    expect(rejReq.reason).toBe('bad output');
+    expect(rejResp.queuedCleanupCount).toBe(1);
+    expect(draftRows.rows).toHaveLength(1);
+    expect(pubResp.publishedOutputs).toHaveLength(1);
+    expect(expandReq.direction).toBe('UPSTREAM');
+    expect(initLineage.root.originType).toBe('TRANSFORMATION');
   });
 });

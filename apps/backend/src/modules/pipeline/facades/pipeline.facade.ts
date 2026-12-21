@@ -151,4 +151,38 @@ export class PipelineFacade {
       .limit(1);
     return rows[0]?.projectId ?? null;
   }
+
+  async resolveProjectIdForDataNode(
+    nodeId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ projectId: pipelines.projectId })
+      .from(pipelineNodes)
+      .innerJoin(pipelines, eq(pipelineNodes.pipelineId, pipelines.id))
+      .where(
+        and(
+          eq(pipelineNodes.id, nodeId),
+          eq(pipelineNodes.nodeType, PipelineNodeType.DATA_NODE),
+        ),
+      )
+      .limit(1);
+    return rows[0]?.projectId ?? null;
+  }
+
+  async resolveProjectIdForExecution(
+    executionId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ projectId: pipelines.projectId })
+      .from(executions)
+      .innerJoin(pipelineNodes, eq(executions.transformerNodeId, pipelineNodes.id))
+      .innerJoin(pipelines, eq(pipelineNodes.pipelineId, pipelines.id))
+      .where(eq(executions.id, executionId))
+      .limit(1);
+    return rows[0]?.projectId ?? null;
+  }
 }

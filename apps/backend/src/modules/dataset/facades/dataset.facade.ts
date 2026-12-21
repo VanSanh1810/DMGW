@@ -125,6 +125,23 @@ export class DatasetFacade {
     return hydrated ?? null;
   }
 
+  async getDatasetsByIds(
+    datasetIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, DatasetDto>> {
+    const map = new Map<string, DatasetDto>();
+    if (datasetIds.length === 0) return map;
+
+    const uniqueIds = Array.from(new Set(datasetIds));
+    const db = this.database.executor(tx);
+    const rows = await db.select().from(datasets).where(inArray(datasets.id, uniqueIds));
+    const hydrated = await this.hydrateDatasetDtos(rows, tx);
+    for (const dto of hydrated) {
+      map.set(dto.id, dto);
+    }
+    return map;
+  }
+
   async getDatasetByCodeInProject(
     projectId: string,
     code: string,
@@ -268,6 +285,31 @@ export class DatasetFacade {
       .limit(1);
     const row = rows[0];
     return row ? this.hydrateSchemaVersionDto(row, tx) : null;
+  }
+
+  async getActiveSchemasByDatasetIds(
+    datasetIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, DatasetSchemaVersionDto>> {
+    const map = new Map<string, DatasetSchemaVersionDto>();
+    if (datasetIds.length === 0) return map;
+
+    const uniqueIds = Array.from(new Set(datasetIds));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(datasetSchemaVersions)
+      .where(
+        and(
+          inArray(datasetSchemaVersions.datasetId, uniqueIds),
+          eq(datasetSchemaVersions.status, 'ACTIVE'),
+        ),
+      );
+    const hydrated = await Promise.all(rows.map((row) => this.hydrateSchemaVersionDto(row, tx)));
+    for (const schema of hydrated) {
+      map.set(schema.datasetId, schema);
+    }
+    return map;
   }
 
   async getSchemaVersionById(

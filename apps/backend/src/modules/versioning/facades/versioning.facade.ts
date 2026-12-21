@@ -10,13 +10,16 @@
  * every DatasetVersion is created directly as PUBLISHED inside an atomic commit transaction.
  */
 import {
+  type DatasetSchemaVersionDto,
   type DatasetVersionChangeSummaryDto,
   type DatasetVersionOperationType,
   DatasetVersionStatus,
   type DatasetVersionSummaryDto,
   ErrorCode,
+  type OffsetPaginationMeta,
+  type QueryVersionRowsRequestDto,
 } from '@dmgw/shared';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
@@ -24,10 +27,42 @@ import {
   type TransactionContext,
 } from '../../../core/infrastructure/database/database.service';
 import { datasetVersions } from '../../../core/infrastructure/database/schema/versioning.schema';
+import { DuckDbHttpfsService } from '../../../core/infrastructure/duckdb/duckdb.module';
+import { S3Service } from '../../../core/infrastructure/s3/s3.module';
+import {
+  buildParquetSourceSql,
+  buildVersionRowsQuerySql,
+  normalizeDuckDbVersionRows,
+} from '../services/versioning-query.helper';
+
+export interface DatasetVersionMetadataRow {
+  id: string;
+  datasetId: string;
+  versionNumber: number;
+  parentVersionId: string | null;
+  schemaVersionId: string;
+  operationType: DatasetVersionOperationType;
+  sourceChangeRequestId: string | null;
+  sourceChangeSetId: string | null;
+  sourceExecutionId: string | null;
+  transformationVersionId: string | null;
+  s3Key: string;
+  contentHash: string;
+  recordCount: number;
+  status: DatasetVersionStatus;
+  isOutdated: boolean;
+  outdatedAt: string | null;
+  createdBy: string;
+  createdAt: string;
+}
 
 @Injectable()
 export class VersioningFacade {
-  constructor(readonly database: DatabaseService) {}
+  constructor(
+    readonly database: DatabaseService,
+    @Optional() private readonly duckDbHttpfs?: DuckDbHttpfsService,
+    @Optional() private readonly s3Service?: S3Service,
+  ) {}
 
   /** Enforces SM-3C: MVP forbids creating DatasetVersion rows in DRAFT or VALIDATING status. */
   assertMvpDatasetVersionStatus(status: DatasetVersionStatus): void {
@@ -255,5 +290,118 @@ export class VersioningFacade {
       .returning({ id: datasetVersions.id });
 
     return rows.length;
+  }
+
+  async getVersionsWithMetadataByIds(
+    versionIds: string[],
+    tx?: TransactionContext,
+  ): Promise<Map<string, DatasetVersionMetadataRow>> {
+    const result = new Map<string, DatasetVersionMetadataRow>();
+    if (versionIds.length === 0) return result;
+
+    const uniqueIds = Array.from(new Set(versionIds));
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select()
+      .from(datasetVersions)
+      .where(inArray(datasetVersions.id, uniqueIds));
+
+    for (const row of rows) {
+      result.set(row.id, {
+        id: row.id,
+        datasetId: row.datasetId,
+        versionNumber: row.versionNumber,
+        parentVersionId: row.parentVersionId,
+        schemaVersionId: row.schemaVersionId,
+        operationType: row.operationType as DatasetVersionOperationType,
+        sourceChangeRequestId: row.sourceChangeRequestId,
+        sourceChangeSetId: row.sourceChangeSetId,
+        sourceExecutionId: row.sourceExecutionId,
+        transformationVersionId: row.transformationVersionId,
+        s3Key: row.s3Key,
+        contentHash: row.contentHash,
+        recordCount: row.recordCount,
+        status: row.status as DatasetVersionStatus,
+        isOutdated: row.isOutdated,
+        outdatedAt: row.outdatedAt ? row.outdatedAt.toISOString() : null,
+        createdBy: row.createdBy,
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+
+    return result;
+  }
+
+  async queryParquetRowsByS3Key(params: {
+    s3Key: string;
+    recordCount: number;
+    schema: DatasetSchemaVersionDto;
+    query: QueryVersionRowsRequestDto;
+    page: number;
+    limit: number;
+  }): Promise<{
+    columns: string[];
+    rows: Array<Record<string, unknown>>;
+    meta: OffsetPaginationMeta;
+  }> {
+    const s3Uri = `s3://${this.s3Service?.bucket ?? ''}/${params.s3Key}`;
+    const built = buildVersionRowsQuerySql({
+      parquetSourceSql: buildParquetSourceSql(s3Uri),
+      schema: params.schema,
+      query: params.query,
+      page: params.page,
+      limit: params.limit,
+    });
+
+    if (params.recordCount === 0) {
+      return {
+        columns: built.projectedColumns,
+        rows: [],
+        meta: {
+          page: params.page,
+          limit: params.limit,
+          total: 0,
+          totalPages: 0,
+        },
+      };
+    }
+
+    if (!this.duckDbHttpfs || !this.s3Service) {
+      throw new AppError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.INTERNAL_SERVER_ERROR,
+        'DuckDB httpfs or S3 service is not available.',
+      );
+    }
+
+    const { total, rawRows } = await this.duckDbHttpfs.withHttpfsConnection(
+      async (conn) => {
+        const countReader = await conn.runAndReadAll(built.countSql);
+        const countRows = countReader.getRowObjectsJson() as Array<{ total?: string | number }>;
+        const totalCount = Number(countRows[0]?.total ?? 0);
+
+        if (totalCount === 0) {
+          return { total: 0, rawRows: [] as Array<Record<string, unknown>> };
+        }
+
+        const dataReader = await conn.runAndReadAll(built.dataSql);
+        const rows = dataReader.getRowObjectsJson() as Array<Record<string, unknown>>;
+        return { total: totalCount, rawRows: rows };
+      },
+      { loadHttpfs: true },
+    );
+
+    const rows = normalizeDuckDbVersionRows(rawRows, params.schema, built.projectedColumns);
+
+    return {
+      columns: built.projectedColumns,
+      rows,
+      meta: {
+        page: params.page,
+        limit: params.limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / params.limit),
+      },
+    };
   }
 }

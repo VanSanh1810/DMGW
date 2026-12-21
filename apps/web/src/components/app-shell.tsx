@@ -94,6 +94,9 @@ export function AppShell({
   const canReadPipelines =
     Boolean(selectedProjectId) &&
     hasProjectPermission(me, selectedProjectId, Permission.PIPELINE_READ, activeProjectOrgId);
+  const canReadVersions =
+    Boolean(selectedProjectId) &&
+    hasProjectPermission(me, selectedProjectId, Permission.VERSION_READ, activeProjectOrgId);
   const canReadProjectAudit =
     Boolean(selectedProjectId) &&
     (canReadSystemAudit ||
@@ -129,6 +132,15 @@ export function AppShell({
                 href: `/projects/${selectedProjectId}/pipelines`,
                 label: 'Pipelines',
                 testId: 'nav-project-pipelines',
+              },
+            ]
+          : []),
+        ...(canReadVersions
+          ? [
+              {
+                href: `/projects/${selectedProjectId}/executions`,
+                label: 'Executions',
+                testId: 'nav-project-executions',
               },
             ]
           : []),

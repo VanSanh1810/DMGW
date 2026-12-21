@@ -18,6 +18,8 @@ import {
   ImportMode,
   LogStreamType,
   MemberStatus,
+  PipelineEdgeRole,
+  PipelineNodeType,
   RbacScope,
   ReconciliationClassification,
   ReconciliationConflictStatus,
@@ -1489,4 +1491,395 @@ export interface TransformationRunLogsResponseDto {
 
 export interface CancelTransformationRunResponseDto {
   run: TransformationRunDto;
+}
+
+// --- Phase 7: Pipeline DAG, EXEC_TEST Preview, Transformation Draft & Lazy Lineage DTOs ---
+
+export const EXEC_TEST_REDIS_KEY_PREFIX = 'dmgw:exec-test:' as const;
+export const EXEC_TEST_TTL_SEC = 1800 as const;
+export const EXEC_TEST_MAX_PREVIEW_ROWS = 100 as const;
+export const EXEC_TEST_MAX_JSON_BYTES = 524_288 as const;
+
+export interface PipelineGraphNodeDto {
+  id: BigIntId;
+  nodeKey: string;
+  nodeType: PipelineNodeType;
+  name: string;
+  posX: number;
+  posY: number;
+  status: EntityStatus;
+  datasetId: BigIntId | null;
+  datasetCode?: string | null;
+  datasetName?: string | null;
+  datasetCurrentVersionId?: BigIntId | null;
+  datasetCurrentVersionNumber?: number | null;
+  isOutdated?: boolean;
+  transformationId?: BigIntId | null;
+  transformationVersionId?: BigIntId | null;
+  latestVersionId?: BigIntId | null;
+  latestVersionNumber?: number | null;
+  hasDraft?: boolean;
+  configSnapshot?: Record<string, unknown> | null;
+}
+
+export interface PipelineGraphEdgeDto {
+  id: BigIntId;
+  sourceNodeId: BigIntId;
+  sourceNodeKey: string;
+  targetNodeId: BigIntId;
+  targetNodeKey: string;
+  edgeRole: PipelineEdgeRole;
+  contractKey: string | null;
+}
+
+export interface PipelineVersionSummaryDto {
+  id: BigIntId;
+  pipelineId: BigIntId;
+  versionNumber: number;
+  status: EntityStatus;
+  restoredFromVersionId: BigIntId | null;
+  changeNote: string | null;
+  nodeCount?: number;
+  edgeCount?: number;
+  createdBy: BigIntId;
+  createdByName?: string;
+  createdAt: string;
+}
+
+export interface PipelineGraphDto {
+  pipelineId: BigIntId;
+  version: PipelineVersionSummaryDto;
+  maxDagNodes: number;
+  nodes: PipelineGraphNodeDto[];
+  edges: PipelineGraphEdgeDto[];
+}
+
+export interface SavePipelineGraphNodeInputDto {
+  nodeKey: string;
+  nodeType: PipelineNodeType;
+  name: string;
+  datasetId?: BigIntId | null;
+  transformationVersionId?: BigIntId | null;
+  posX?: number;
+  posY?: number;
+  configSnapshot?: Record<string, unknown> | null;
+}
+
+export interface SavePipelineGraphEdgeInputDto {
+  sourceNodeKey: string;
+  targetNodeKey: string;
+  edgeRole?: PipelineEdgeRole;
+  contractKey?: string | null;
+}
+
+export interface SavePipelineGraphRequestDto {
+  nodes: SavePipelineGraphNodeInputDto[];
+  edges: SavePipelineGraphEdgeInputDto[];
+  changeNote?: string | null;
+}
+
+export interface UpdatePipelineLayoutPositionDto {
+  nodeId?: BigIntId;
+  nodeKey?: string;
+  posX: number;
+  posY: number;
+}
+
+export interface UpdatePipelineLayoutRequestDto {
+  positions: UpdatePipelineLayoutPositionDto[];
+}
+
+export interface RestorePipelineVersionRequestDto {
+  changeNote?: string | null;
+}
+
+export interface ExecTestOutputPreviewDto {
+  outputName: string;
+  targetDatasetId: BigIntId | null;
+  rowCount: number;
+  sampleRowCount: number;
+  truncated: boolean;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}
+
+export interface ExecTestResultDto {
+  runId: BigIntId;
+  transformationVersionId: BigIntId;
+  generatedAt: string;
+  expiresAt: string;
+  outputs: Record<string, ExecTestOutputPreviewDto>;
+}
+
+export interface ExecuteTransformationRequestDto {
+  transformationVersionId?: BigIntId;
+  inputVersions: Record<string, BigIntId>;
+  parameters?: Record<string, unknown> | null;
+}
+
+export interface ExecuteTransformationAcceptedResponseDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  run: TransformationRunDto;
+}
+
+export interface TransformationDraftInputDto {
+  id: BigIntId;
+  inputName: string;
+  datasetId: BigIntId;
+  datasetCode?: string;
+  datasetName?: string;
+  datasetVersionId: BigIntId;
+  datasetVersionNumber?: number;
+  datasetVersionStatus?: DatasetVersionStatus;
+}
+
+export interface TransformationDraftOutputValidationSummaryDto {
+  passed: boolean;
+  errorCount: number;
+  warningCount: number;
+  errorSummary?: ValidationErrorSummaryDto | null;
+}
+
+export interface TransformationDraftOutputDto {
+  id: BigIntId;
+  outputName: string;
+  targetDatasetId: BigIntId;
+  targetDatasetCode?: string;
+  targetDatasetName?: string;
+  expectedBaseVersionId: BigIntId | null;
+  expectedBaseVersionNumber?: number | null;
+  currentTargetVersionId: BigIntId | null;
+  currentTargetVersionNumber?: number | null;
+  validatedSchemaVersionId: BigIntId;
+  currentActiveSchemaVersionId: BigIntId | null;
+  isTargetVersionChanged: boolean;
+  isSchemaMismatched: boolean;
+  artifactS3Key: string;
+  contentHash: string;
+  recordCount: number;
+  validationSummary:
+    | TransformationDraftOutputValidationSummaryDto
+    | Record<string, unknown>
+    | null;
+}
+
+export interface StaleTargetDatasetDto {
+  outputName: string;
+  targetDatasetId: BigIntId;
+  targetDatasetCode?: string;
+  targetDatasetName?: string;
+  expectedBaseVersionId: BigIntId | null;
+  currentVersionId: BigIntId | null;
+}
+
+export interface SchemaMismatchTargetDto {
+  outputName: string;
+  targetDatasetId: BigIntId;
+  validatedSchemaVersionId: BigIntId;
+  currentActiveSchemaVersionId: BigIntId | null;
+}
+
+export interface TransformationDraftDto {
+  id: BigIntId;
+  transformerNodeId: BigIntId;
+  pipelineId: BigIntId;
+  sourceRunId: BigIntId;
+  pipelineVersionId: BigIntId;
+  transformationVersionId: BigIntId;
+  transformationVersionNumber?: number;
+  runtimeImageTag: string;
+  dependencyManifest: TransformationDependencyManifest;
+  parameters: Record<string, unknown> | null;
+  outputValidationResult: Record<string, unknown>;
+  createdBy: BigIntId;
+  createdByName?: string;
+  createdAt: string;
+  inputs: TransformationDraftInputDto[];
+  outputs: TransformationDraftOutputDto[];
+  staleTargetDatasets: StaleTargetDatasetDto[];
+  schemaMismatchTargets: SchemaMismatchTargetDto[];
+}
+
+export interface PublishDraftRequestDto {
+  acknowledgedTargetVersions?: Record<string, BigIntId | null>;
+  expectedDraftId?: BigIntId;
+}
+
+export interface RejectDraftRequestDto {
+  reason?: string | null;
+  expectedDraftId?: BigIntId;
+}
+
+export interface PublishDraftOutputResultDto {
+  outputName: string;
+  datasetId: BigIntId;
+  datasetVersionId: BigIntId;
+  versionNumber: number;
+  supersededVersionId: BigIntId | null;
+  unavailableChangeRequestCount: number;
+  unavailableChangeSetCount: number;
+  outdatedDownstreamCount: number;
+}
+
+export interface PublishDraftResponseDto {
+  execution: ExecutionDto;
+  publishedOutputs: PublishDraftOutputResultDto[];
+}
+
+export interface RejectDraftResponseDto {
+  deletedDraftId: BigIntId;
+  transformerNodeId: BigIntId;
+  queuedCleanupCount: number;
+}
+
+export interface QueryDraftOutputRowsResponseDto {
+  draftId: BigIntId;
+  outputName: string;
+  targetDatasetId: BigIntId;
+  schemaVersionId: BigIntId;
+  businessKeyColumns: string[];
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}
+
+export interface ExecutionInputDto {
+  id: BigIntId;
+  inputName: string;
+  datasetId: BigIntId;
+  datasetCode?: string;
+  datasetName?: string;
+  datasetVersionId: BigIntId;
+  datasetVersionNumber?: number;
+  datasetVersionStatus?: DatasetVersionStatus;
+  isOutdated?: boolean;
+}
+
+export interface ExecutionOutputDto {
+  id: BigIntId;
+  outputName: string;
+  datasetId: BigIntId;
+  datasetCode?: string;
+  datasetName?: string;
+  datasetVersionId: BigIntId;
+  datasetVersionNumber?: number;
+  datasetVersionStatus?: DatasetVersionStatus;
+  isOutdated?: boolean;
+  recordCount?: number;
+}
+
+export interface ExecutionDto {
+  id: BigIntId;
+  pipelineId?: BigIntId;
+  pipelineCode?: string;
+  pipelineName?: string;
+  pipelineVersionId: BigIntId;
+  pipelineVersionNumber?: number;
+  transformerNodeId: BigIntId;
+  transformerNodeKey?: string;
+  transformerNodeName?: string;
+  transformationVersionId: BigIntId;
+  transformationVersionNumber?: number;
+  sourceRunId: BigIntId | null;
+  runtimeImageTag: string;
+  dependencyManifest: TransformationDependencyManifest;
+  parameters: Record<string, unknown> | null;
+  publishedBy: BigIntId;
+  publishedByName?: string;
+  publishedByEmail?: string;
+  publishedAt: string;
+  inputs: ExecutionInputDto[];
+  outputs: ExecutionOutputDto[];
+}
+
+export type LineageDirection = 'UPSTREAM' | 'DOWNSTREAM' | 'BOTH';
+
+export type LineageOriginType = 'TRANSFORMATION' | 'IMPORT_CR' | 'MANUAL_CR' | 'CHANGE_SET';
+
+export interface LineageExecutionSummaryDto {
+  id: BigIntId;
+  pipelineId?: BigIntId;
+  pipelineVersionId: BigIntId;
+  transformerNodeId: BigIntId;
+  transformerNodeName?: string;
+  transformationVersionId: BigIntId;
+  transformationVersionNumber?: number;
+  runtimeImageTag: string;
+  publishedBy: BigIntId;
+  publishedByName?: string;
+  publishedAt: string;
+}
+
+export interface LineageNodeDto {
+  datasetId: BigIntId;
+  datasetCode?: string;
+  datasetName?: string;
+  datasetVersionId: BigIntId;
+  versionNumber?: number;
+  status?: DatasetVersionStatus;
+  isOutdated?: boolean;
+  outdatedAt?: string | null;
+  inputName?: string | null;
+  outputName?: string | null;
+  originType: LineageOriginType;
+  operationType?: DatasetVersionOperationType;
+  parentVersionId?: BigIntId | null;
+  sourceChangeRequestId?: BigIntId | null;
+  sourceChangeSetId?: BigIntId | null;
+  sourceExecutionId?: BigIntId | null;
+  sourceBatchId?: BigIntId | null;
+  hasMoreUpstream: boolean;
+  hasMoreDownstream?: boolean;
+  isDeduplicated: boolean;
+}
+
+export interface LineageDownstreamEdgeDto {
+  execution: LineageExecutionSummaryDto;
+  inputName: string;
+  outputName: string;
+  targetNode: LineageNodeDto;
+}
+
+export interface ExpandLineageRequestDto {
+  datasetVersionId: BigIntId;
+  direction?: LineageDirection;
+  cursor?: string | null;
+  limit?: number;
+  visitedVersionIds?: BigIntId[];
+  currentDepth?: number;
+}
+
+export interface LineageSourceProvenanceDto {
+  operationType: DatasetVersionOperationType;
+  parentVersionId: BigIntId | null;
+  sourceChangeRequestId: BigIntId | null;
+  sourceChangeSetId: BigIntId | null;
+  sourceBatchId: BigIntId | null;
+  originType: LineageOriginType;
+}
+
+export interface ExpandLineageResponseDto {
+  datasetVersionId: BigIntId;
+  direction: LineageDirection;
+  currentDepth: number;
+  maxDepth: number;
+  maxExpandNodes: number;
+  execution: LineageExecutionSummaryDto | null;
+  sourceProvenance?: LineageSourceProvenanceDto | null;
+  upstreamNodes: LineageNodeDto[];
+  downstreamEdges: LineageDownstreamEdgeDto[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface InitialLineageResponseDto {
+  root: LineageNodeDto;
+  dataNode?: {
+    id: BigIntId;
+    pipelineId: BigIntId;
+    nodeKey: string;
+    name: string;
+  } | null;
+  initialExpansion: ExpandLineageResponseDto;
 }

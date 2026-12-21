@@ -2,6 +2,7 @@
 
 import {
   DatasetVersionStatus,
+  Permission,
   SchemaFieldDataType,
   type VersionRowFilterDto,
   type VersionRowFilterOp,
@@ -11,6 +12,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { AppShell, ErrorAlert } from '@/components/app-shell';
+import { hasProjectPermission } from '@/lib/rbac';
 import { versioningApi } from '@/lib/versioning-api';
 import { useAuth } from '@/providers/app-providers';
 import { useWorkspace } from '@/providers/workspace-context';
@@ -79,6 +81,7 @@ export default function DatasetVersionDetailPage() {
   }>();
   const { me } = useAuth();
   const { selectedProjectId, setSelectedProjectId } = useWorkspace();
+  const canReadLineage = hasProjectPermission(me, projectId, Permission.LINEAGE_READ);
 
   const [activeTab, setActiveTab] = useState<'viewer' | 'changes'>('viewer');
   const [copiedHash, setCopiedHash] = useState(false);
@@ -252,6 +255,15 @@ export default function DatasetVersionDetailPage() {
               Dataset Overview
             </Link>
           </div>
+          {canReadLineage && (
+            <Link
+              href={`/projects/${projectId}/lineage/${versionId}`}
+              data-testid="open-lineage-link"
+              className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+            >
+              View Lineage
+            </Link>
+          )}
         </div>
 
         <ErrorAlert
@@ -796,7 +808,12 @@ export default function DatasetVersionDetailPage() {
                           <div>
                             <dt className="text-slate-500">Execution ID</dt>
                             <dd className="mt-0.5 font-mono text-slate-900">
-                              #{changesData.provenance.execution.id}
+                              <Link
+                                href={`/projects/${projectId}/executions/${changesData.provenance.execution.id}`}
+                                className="font-semibold text-indigo-600 hover:underline"
+                              >
+                                #{changesData.provenance.execution.id}
+                              </Link>
                             </dd>
                           </div>
                           <div>

@@ -229,24 +229,34 @@ export default function ProjectPipelinesPage() {
                         {p.status}
                       </span>
                     </div>
-                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
                       <span>
                         v{p.activeVersionNumber ?? 1} · {p.transformerCount ?? 0} transformers
                       </span>
-                      {canManagePipelines && (
-                        <button
-                          type="button"
-                          disabled={toggleStatusMutation.isPending}
-                          data-testid={`toggle-pipeline-status-${p.code}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleStatusMutation.mutate(p);
-                          }}
-                          className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={`/projects/${projectId}/pipelines/${p.id}`}
+                          data-testid={`open-graph-${p.code}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="rounded border border-indigo-300 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
                         >
-                          {p.status === EntityStatus.ACTIVE ? 'Archive' : 'Activate'}
-                        </button>
-                      )}
+                          DAG Graph
+                        </Link>
+                        {canManagePipelines && (
+                          <button
+                            type="button"
+                            disabled={toggleStatusMutation.isPending}
+                            data-testid={`toggle-pipeline-status-${p.code}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleStatusMutation.mutate(p);
+                            }}
+                            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            {p.status === EntityStatus.ACTIVE ? 'Archive' : 'Activate'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

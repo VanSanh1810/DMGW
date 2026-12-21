@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -26,13 +27,29 @@ import {
   listPipelinesQuerySchema,
   updatePipelineBodySchema,
 } from '../dto/pipeline.dto';
+import {
+  type GetPipelineGraphQueryInput,
+  type ListPipelineVersionsQueryInput,
+  type RestorePipelineVersionBodyInput,
+  type SavePipelineGraphBodyInput,
+  type UpdatePipelineLayoutBodyInput,
+  getPipelineGraphQuerySchema,
+  listPipelineVersionsQuerySchema,
+  restorePipelineVersionBodySchema,
+  savePipelineGraphBodySchema,
+  updatePipelineLayoutBodySchema,
+} from '../dto/pipeline-dag-lineage.dto';
+import { PipelineGraphService } from '../services/pipeline-graph.service';
 import { PipelineService } from '../services/pipeline.service';
 
 @ApiTags('Pipelines')
 @ApiBearerAuth()
 @Controller('pipelines')
 export class PipelineController {
-  constructor(private readonly pipelineService: PipelineService) {}
+  constructor(
+    private readonly pipelineService: PipelineService,
+    private readonly pipelineGraphService: PipelineGraphService,
+  ) {}
 
   @Get()
   @RequirePermission({
@@ -133,5 +150,88 @@ export class PipelineController {
       req.idempotencyFinalized = true;
     }
     return result;
+  }
+
+  @Get(':pipelineId/graph')
+  @RequirePermission({
+    permission: Permission.PIPELINE_READ,
+    scope: RbacScope.PROJECT,
+    resourceType: 'pipeline',
+    paramKey: 'pipelineId',
+  })
+  async getGraph(
+    @Param('pipelineId') pipelineId: string,
+    @Query(new ZodValidationPipe(getPipelineGraphQuerySchema)) query: GetPipelineGraphQueryInput,
+  ) {
+    return this.pipelineGraphService.getGraph(pipelineId, query.versionId);
+  }
+
+  @Put(':pipelineId/graph')
+  @RequirePermission({
+    permission: Permission.PIPELINE_MANAGE,
+    scope: RbacScope.PROJECT,
+    resourceType: 'pipeline',
+    paramKey: 'pipelineId',
+  })
+  async saveGraph(
+    @Param('pipelineId') pipelineId: string,
+    @Body(new ZodValidationPipe(savePipelineGraphBodySchema)) body: SavePipelineGraphBodyInput,
+    @Req() req: RequestWithContext,
+  ) {
+    return this.pipelineGraphService.saveGraph(pipelineId, body, {
+      actorId: req.actor!.userId,
+      correlationId: req.correlationId,
+    });
+  }
+
+  @Patch(':pipelineId/layout')
+  @RequirePermission({
+    permission: Permission.PIPELINE_MANAGE,
+    scope: RbacScope.PROJECT,
+    resourceType: 'pipeline',
+    paramKey: 'pipelineId',
+  })
+  async updateLayout(
+    @Param('pipelineId') pipelineId: string,
+    @Body(new ZodValidationPipe(updatePipelineLayoutBodySchema))
+    body: UpdatePipelineLayoutBodyInput,
+  ) {
+    return this.pipelineGraphService.updateLayout(pipelineId, body);
+  }
+
+  @Get(':pipelineId/versions')
+  @RequirePermission({
+    permission: Permission.PIPELINE_READ,
+    scope: RbacScope.PROJECT,
+    resourceType: 'pipeline',
+    paramKey: 'pipelineId',
+  })
+  async listVersions(
+    @Param('pipelineId') pipelineId: string,
+    @Query(new ZodValidationPipe(listPipelineVersionsQuerySchema))
+    query: ListPipelineVersionsQueryInput,
+  ) {
+    return this.pipelineGraphService.listVersions(pipelineId, query);
+  }
+
+  @Post(':pipelineId/versions/:versionId/restore')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission({
+    permission: Permission.PIPELINE_MANAGE,
+    scope: RbacScope.PROJECT,
+    resourceType: 'pipeline',
+    paramKey: 'pipelineId',
+  })
+  async restoreVersion(
+    @Param('pipelineId') pipelineId: string,
+    @Param('versionId') versionId: string,
+    @Body(new ZodValidationPipe(restorePipelineVersionBodySchema))
+    body: RestorePipelineVersionBodyInput,
+    @Req() req: RequestWithContext,
+  ) {
+    return this.pipelineGraphService.restoreVersion(pipelineId, versionId, body, {
+      actorId: req.actor!.userId,
+      correlationId: req.correlationId,
+    });
   }
 }

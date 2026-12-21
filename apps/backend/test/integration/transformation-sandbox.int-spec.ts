@@ -480,10 +480,14 @@ describe('Transformation Sandbox, Pipeline Worker & Reaper (Integration)', () =>
 
   afterAll(async () => {
     if (sandboxRunner) {
+      const belongsToSuite = (c: { id: string; labels?: Record<string, string> }) =>
+        createdContainerIds.has(c.id) ||
+        Object.values(c.labels ?? {}).some((v) => v.includes(testDb.dbName));
       const managed = await sandboxRunner.listManagedContainers().catch(() => []);
       const lingering = managed.filter(
         (c) =>
-          (c.executionId && createdRunIds.has(c.executionId)) || createdContainerIds.has(c.id),
+          belongsToSuite(c) &&
+          ((c.executionId && createdRunIds.has(c.executionId)) || createdContainerIds.has(c.id)),
       );
       for (const c of lingering) {
         await sandboxRunner.removeContainer(c.id, true).catch(() => undefined);

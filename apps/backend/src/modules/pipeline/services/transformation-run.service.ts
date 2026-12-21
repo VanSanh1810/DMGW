@@ -1,18 +1,24 @@
 import {
   AuditActorType,
   type CancelTransformationRunResponseDto,
+  DatasetStatus,
   DatasetVersionStatus,
+  EXEC_TEST_REDIS_KEY_PREFIX,
   EntityStatus,
   ErrorCode,
   type ExecTestAcceptedResponseDto,
+  type ExecTestResultDto,
+  type ExecuteTransformationAcceptedResponseDto,
   type LogStreamType,
   type OffsetPaginationMeta,
+  PipelineEdgeRole,
   PipelineNodeType,
   RuntimeImageStatus,
   SystemConfigKey,
   TRANSFORM_RUN_JOB,
   type TransformRunJobPayload,
   type TransformationInputContract,
+  type TransformationOutputContract,
   type TransformationRunDto,
   type TransformationRunLogEntryDto,
   type TransformationRunLogsResponseDto,
@@ -25,6 +31,8 @@ import { AppError } from '../../../core/common/app-error';
 import { DatabaseService } from '../../../core/infrastructure/database/database.service';
 import {
   pipelineNodes,
+  pipelineVersionEdges,
+  pipelineVersionNodes,
   pipelines,
   transformationRunLogs,
   transformationRuns,
@@ -33,19 +41,28 @@ import {
 } from '../../../core/infrastructure/database/schema/pipeline.schema';
 import { IdempotencyService } from '../../../core/infrastructure/idempotency/idempotency.module';
 import { QueueProducerService } from '../../../core/infrastructure/queue/queue.module';
+import { RedisService } from '../../../core/infrastructure/redis/redis.module';
 import { AuditFacade } from '../../audit/facades/audit.facade';
 import { ConfigFacade } from '../../config/facades/config.facade';
 import { DatasetFacade } from '../../dataset/facades/dataset.facade';
 import { IamFacade } from '../../iam/facades/iam.facade';
 import { VersioningFacade } from '../../versioning/facades/versioning.facade';
 import { WorkspaceFacade } from '../../workspace/facades/workspace.facade';
+import { type ExecuteTransformationBodyInput } from '../dto/pipeline-draft.dto';
 import {
   type ExecTestTransformationBodyInput,
   type GetTransformationRunLogsQueryInput,
   type ListTransformationRunsQueryInput,
 } from '../dto/pipeline.dto';
+import { detectCycleInDirectedGraph } from './pipeline-dag.helper';
 import { type MutationContext } from './pipeline.service';
 import { assertExplicitInputVersionsMatchContract } from './transformation-guard.helper';
+
+const ACTIVE_EXECUTE_STATUSES = [
+  TransformationRunStatus.QUEUED,
+  TransformationRunStatus.RUNNING,
+  TransformationRunStatus.CANCELLING,
+] as const;
 
 @Injectable()
 export class TransformationRunService {
@@ -56,6 +73,7 @@ export class TransformationRunService {
     private readonly iamFacade: IamFacade,
     private readonly idempotencyService: IdempotencyService,
     private readonly queueProducer: QueueProducerService,
+    private readonly redisService: RedisService,
     @Inject(forwardRef(() => WorkspaceFacade))
     private readonly workspaceFacade: WorkspaceFacade,
     @Inject(forwardRef(() => DatasetFacade))
@@ -355,6 +373,422 @@ export class TransformationRunService {
     }
 
     return accepted;
+  }
+
+  async triggerExecute(
+    pipelineId: string,
+    nodeId: string,
+    input: ExecuteTransformationBodyInput,
+    ctx: MutationContext,
+  ): Promise<ExecuteTransformationAcceptedResponseDto> {
+    const pipelineRows = await this.database.db
+      .select()
+      .from(pipelines)
+      .where(eq(pipelines.id, pipelineId))
+      .limit(1);
+    const pipeline = pipelineRows[0];
+    if (!pipeline) {
+      throw new AppError(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, 'Pipeline not found.');
+    }
+    if (pipeline.status !== EntityStatus.ACTIVE || !pipeline.activeVersionId) {
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        ErrorCode.INVALID_STATE_TRANSITION,
+        'Pipeline must be ACTIVE with an active version to run execute.',
+      );
+    }
+
+    const activeVersionId = pipeline.activeVersionId;
+
+    const [nodeRows, versionNodes, versionEdges] = await Promise.all([
+      this.database.db
+        .select({
+          node: pipelineNodes,
+          transformation: transformations,
+        })
+        .from(pipelineNodes)
+        .innerJoin(transformations, eq(transformations.transformerNodeId, pipelineNodes.id))
+        .where(
+          and(
+            eq(pipelineNodes.id, nodeId),
+            eq(pipelineNodes.pipelineId, pipelineId),
+            eq(pipelineNodes.nodeType, PipelineNodeType.TRANSFORMER_NODE),
+            eq(pipelineNodes.status, EntityStatus.ACTIVE),
+          ),
+        )
+        .limit(1),
+      this.database.db
+        .select()
+        .from(pipelineVersionNodes)
+        .where(eq(pipelineVersionNodes.pipelineVersionId, activeVersionId)),
+      this.database.db
+        .select()
+        .from(pipelineVersionEdges)
+        .where(eq(pipelineVersionEdges.pipelineVersionId, activeVersionId)),
+    ]);
+
+    const target = nodeRows[0];
+    if (!target) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+        'Active transformer node not found in this pipeline.',
+      );
+    }
+
+    const versionNodeById = new Map(versionNodes.map((n) => [n.pipelineNodeId, n]));
+    if (!versionNodeById.has(nodeId)) {
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        ErrorCode.INVALID_STATE_TRANSITION,
+        'Transformer node is not present in the active pipeline version.',
+      );
+    }
+
+    const cycleResult = detectCycleInDirectedGraph(
+      versionNodes.map((n) => n.pipelineNodeId),
+      versionEdges.map((e) => ({ sourceNodeKey: e.sourceNodeId, targetNodeKey: e.targetNodeId })),
+    );
+    if (cycleResult.hasCycle) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.DAG_CYCLE_DETECTED,
+        'Active pipeline DAG contains a cycle.',
+        { cycleNodeIds: cycleResult.cycleNodeKeys },
+      );
+    }
+
+    const resolvedVersionId = input.transformationVersionId ?? target.transformation.latestVersionId;
+    if (!resolvedVersionId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        'Transformer node has no transformation version yet.',
+      );
+    }
+
+    const versionRows = await this.database.db
+      .select()
+      .from(transformationVersions)
+      .where(
+        and(
+          eq(transformationVersions.id, resolvedVersionId),
+          eq(transformationVersions.transformationId, target.transformation.id),
+        ),
+      )
+      .limit(1);
+    const version = versionRows[0];
+    if (!version) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+        'Transformation version not found for this transformer node.',
+      );
+    }
+
+    const runtimeImage = await this.configFacade.getRuntimeImageById(version.runtimeImageId);
+    if (!runtimeImage || runtimeImage.status !== RuntimeImageStatus.ACTIVE) {
+      throw new AppError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        ErrorCode.DISALLOWED_DEPENDENCY,
+        'Runtime image for this transformation version is no longer ACTIVE.',
+      );
+    }
+
+    const inputContract = version.inputContract as TransformationInputContract;
+    const outputContract = version.outputContract as TransformationOutputContract;
+
+    // CONFLICT-29 (EXECUTE only): verify every contract input/output dataset is wired in active DAG edges.
+    const wiredInputDatasetIds = new Set<string>();
+    const wiredOutputDatasetIds = new Set<string>();
+    for (const edge of versionEdges) {
+      if (edge.targetNodeId === nodeId && edge.edgeRole === PipelineEdgeRole.INPUT) {
+        const src = versionNodeById.get(edge.sourceNodeId);
+        if (src && src.nodeType === PipelineNodeType.DATA_NODE && src.datasetId) {
+          wiredInputDatasetIds.add(src.datasetId);
+        }
+      }
+      if (edge.sourceNodeId === nodeId && edge.edgeRole === PipelineEdgeRole.OUTPUT) {
+        const dst = versionNodeById.get(edge.targetNodeId);
+        if (dst && dst.nodeType === PipelineNodeType.DATA_NODE && dst.datasetId) {
+          wiredOutputDatasetIds.add(dst.datasetId);
+        }
+      }
+    }
+
+    const missingInputDatasetIds = Array.from(
+      new Set(
+        Object.values(inputContract)
+          .map((e) => e.datasetId)
+          .filter((dsId) => !wiredInputDatasetIds.has(dsId)),
+      ),
+    );
+    const missingOutputDatasetIds = Array.from(
+      new Set(
+        Object.values(outputContract)
+          .map((e) => e.targetDatasetId)
+          .filter((dsId) => !wiredOutputDatasetIds.has(dsId)),
+      ),
+    );
+    if (missingInputDatasetIds.length > 0 || missingOutputDatasetIds.length > 0) {
+      throw new AppError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        ErrorCode.OUTPUT_CONTRACT_MISMATCH,
+        'Transformation input/output contract datasets must match active pipeline DAG edges.',
+        { missingInputDatasetIds, missingOutputDatasetIds },
+      );
+    }
+
+    assertExplicitInputVersionsMatchContract(input.inputVersions, inputContract);
+
+    for (const [inputName, versionId] of Object.entries(input.inputVersions)) {
+      const expectedDatasetId = inputContract[inputName]!.datasetId;
+      const ver = await this.versioningFacade.getVersionById(versionId);
+      if (
+        !ver ||
+        ver.datasetId !== expectedDatasetId ||
+        (ver.status !== DatasetVersionStatus.PUBLISHED &&
+          ver.status !== DatasetVersionStatus.SUPERSEDED)
+      ) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_ERROR,
+          `Invalid input version '${versionId}' for input '${inputName}'. Version must exist, belong to dataset '${expectedDatasetId}', and be PUBLISHED or SUPERSEDED.`,
+        );
+      }
+
+      const datasetProjectId = await this.datasetFacade.resolveProjectIdForDataset(ver.datasetId);
+      if (datasetProjectId !== pipeline.projectId) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_ERROR,
+          `Input dataset '${ver.datasetId}' does not belong to this project.`,
+        );
+      }
+    }
+
+    const outputEntries = Object.entries(outputContract);
+    const targetDatasetIds = Array.from(new Set(outputEntries.map(([, e]) => e.targetDatasetId)));
+    const [targetDatasetsMap, activeSchemasMap, project, actor] = await Promise.all([
+      this.datasetFacade.getDatasetsByIds(targetDatasetIds),
+      this.datasetFacade.getActiveSchemasByDatasetIds(targetDatasetIds),
+      this.workspaceFacade.getProjectById(pipeline.projectId),
+      this.iamFacade.getUserById(ctx.actorId),
+    ]);
+
+    if (!project) {
+      throw new AppError(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, 'Project not found.');
+    }
+
+    for (const [outputName, entry] of outputEntries) {
+      const ds = targetDatasetsMap.get(entry.targetDatasetId);
+      if (!ds || ds.projectId !== pipeline.projectId || ds.status !== DatasetStatus.ACTIVE) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_ERROR,
+          `Target dataset '${entry.targetDatasetId}' for output '${outputName}' must exist, be ACTIVE, and belong to this project.`,
+        );
+      }
+      const activeSchema = activeSchemasMap.get(entry.targetDatasetId);
+      if (!activeSchema) {
+        throw new AppError(
+          HttpStatus.CONFLICT,
+          ErrorCode.SCHEMA_MISMATCH,
+          `Target dataset '${entry.targetDatasetId}' for output '${outputName}' does not have an ACTIVE schema version.`,
+          { outputName, targetDatasetId: entry.targetDatasetId },
+        );
+      }
+      if (entry.expectedSchemaVersionId && entry.expectedSchemaVersionId !== activeSchema.id) {
+        throw new AppError(
+          HttpStatus.CONFLICT,
+          ErrorCode.SCHEMA_MISMATCH,
+          `Target dataset '${entry.targetDatasetId}' active schema '${activeSchema.id}' does not match expected schema '${entry.expectedSchemaVersionId}'.`,
+          {
+            outputName,
+            targetDatasetId: entry.targetDatasetId,
+            expectedSchemaVersionId: entry.expectedSchemaVersionId,
+            currentActiveSchemaVersionId: activeSchema.id,
+          },
+        );
+      }
+    }
+
+    const accepted = await this.database.withTransaction(async (tx) => {
+      // SM-3A: serialize concurrent EXECUTE triggers per transformer node.
+      await tx.db
+        .select({ id: pipelineNodes.id })
+        .from(pipelineNodes)
+        .where(eq(pipelineNodes.id, nodeId))
+        .for('update');
+
+      const activeRunRows = await tx.db
+        .select({ id: transformationRuns.id })
+        .from(transformationRuns)
+        .where(
+          and(
+            eq(transformationRuns.transformerNodeId, nodeId),
+            eq(transformationRuns.runMode, TransformationRunMode.EXECUTE),
+            inArray(transformationRuns.status, [...ACTIVE_EXECUTE_STATUSES]),
+          ),
+        )
+        .limit(1);
+
+      if (activeRunRows[0]) {
+        throw new AppError(
+          HttpStatus.CONFLICT,
+          ErrorCode.CONCURRENT_EXECUTION_EXISTS,
+          'An active EXECUTE run is already in progress for this transformer node.',
+          { activeRunId: activeRunRows[0].id },
+        );
+      }
+
+      const [inserted] = await tx.db
+        .insert(transformationRuns)
+        .values({
+          pipelineVersionId: activeVersionId,
+          transformerNodeId: nodeId,
+          transformationVersionId: version.id,
+          runMode: TransformationRunMode.EXECUTE,
+          status: TransformationRunStatus.QUEUED,
+          inputVersionsSnapshot: input.inputVersions,
+          parameters: input.parameters ?? null,
+          triggeredBy: ctx.actorId,
+        })
+        .returning();
+
+      const jobId = `transform-run-${inserted!.id}`;
+      const [updated] = await tx.db
+        .update(transformationRuns)
+        .set({ bullmqJobId: jobId })
+        .where(eq(transformationRuns.id, inserted!.id))
+        .returning();
+
+      const runDto = this.toRunDto(updated!, {
+        triggeredByName: actor?.fullName,
+        transformationVersionNumber: version.versionNumber,
+      });
+
+      const response: ExecuteTransformationAcceptedResponseDto = {
+        jobId,
+        resourceId: updated!.id,
+        status: 'QUEUED',
+        run: runDto,
+      };
+
+      await this.auditFacade.recordEvent(
+        {
+          organizationId: project.organizationId,
+          projectId: pipeline.projectId,
+          actorType: AuditActorType.USER,
+          actorId: ctx.actorId,
+          action: 'TRANSFORMATION_RUN_QUEUED',
+          resourceType: 'TRANSFORMATION_RUN',
+          resourceId: updated!.id,
+          afterValue: {
+            runId: updated!.id,
+            pipelineId: pipeline.id,
+            transformerNodeId: nodeId,
+            transformationVersionId: version.id,
+            runMode: TransformationRunMode.EXECUTE,
+            inputVersionsSnapshot: input.inputVersions,
+          },
+          correlationId: ctx.correlationId ?? null,
+        },
+        tx,
+      );
+
+      if (ctx.idempotencyRecordId) {
+        await this.idempotencyService.markCompleted(
+          ctx.idempotencyRecordId,
+          HttpStatus.ACCEPTED,
+          { data: response },
+          tx,
+        );
+      }
+
+      return response;
+    });
+
+    const payload: TransformRunJobPayload = {
+      runId: accepted.resourceId,
+      pipelineId: pipeline.id,
+      pipelineVersionId: activeVersionId,
+      transformerNodeId: nodeId,
+      transformationVersionId: version.id,
+      projectId: pipeline.projectId,
+      organizationId: project.organizationId,
+      triggeredBy: ctx.actorId,
+      correlationId: ctx.correlationId ?? null,
+    };
+
+    try {
+      await this.queueProducer.enqueueTransformExec(TRANSFORM_RUN_JOB, payload, {
+        jobId: accepted.jobId,
+        attempts: 2,
+        backoff: { type: 'fixed', delay: 3000 },
+      });
+    } catch (err) {
+      await this.database.db
+        .update(transformationRuns)
+        .set({
+          status: TransformationRunStatus.SYSTEM_ERROR,
+          errorSummary: 'Failed to enqueue transformation job.',
+          completedAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(transformationRuns.id, accepted.resourceId));
+      throw err;
+    }
+
+    return accepted;
+  }
+
+  async getExecTestResult(runId: string): Promise<ExecTestResultDto> {
+    const rows = await this.database.db
+      .select({
+        id: transformationRuns.id,
+        runMode: transformationRuns.runMode,
+        status: transformationRuns.status,
+      })
+      .from(transformationRuns)
+      .where(eq(transformationRuns.id, runId))
+      .limit(1);
+
+    const run = rows[0];
+    if (!run) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+        'Transformation run not found.',
+      );
+    }
+
+    if (run.runMode !== TransformationRunMode.EXEC_TEST) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+        'Test result preview is only available for EXEC_TEST runs.',
+      );
+    }
+
+    if (run.status !== TransformationRunStatus.SUCCESS) {
+      throw new AppError(
+        HttpStatus.CONFLICT,
+        ErrorCode.INVALID_STATE_TRANSITION,
+        `Test result preview is only available when run status is SUCCESS (current: ${run.status}).`,
+      );
+    }
+
+    const raw = await this.redisService.client.get(`${EXEC_TEST_REDIS_KEY_PREFIX}${runId}`);
+    if (raw === null) {
+      throw new AppError(
+        HttpStatus.GONE,
+        ErrorCode.EXEC_TEST_RESULT_EXPIRED,
+        'Exec Test preview result has expired (TTL 30 minutes).',
+      );
+    }
+
+    return JSON.parse(raw) as ExecTestResultDto;
   }
 
   async listRunsByNode(

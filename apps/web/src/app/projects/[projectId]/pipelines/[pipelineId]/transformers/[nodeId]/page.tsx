@@ -3,6 +3,7 @@
 import {
   DatasetVersionStatus,
   EntityStatus,
+  ErrorCode,
   LogStreamType,
   Permission,
   RuntimeImageStatus,
@@ -10,6 +11,7 @@ import {
   type TransformationInputContract,
   type TransformationOutputContract,
   type TransformationRunLogEntryDto,
+  TransformationRunMode,
   TransformationRunStatus,
   type TransformationVersionDto,
 } from '@dmgw/shared';
@@ -18,7 +20,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell, ErrorAlert } from '@/components/app-shell';
-import { generateIdempotencyKey } from '@/lib/api-client';
+import { ApiClientError, generateIdempotencyKey } from '@/lib/api-client';
 import { datasetApi } from '@/lib/dataset-api';
 import { pipelineApi } from '@/lib/pipeline-api';
 import { hasProjectPermission } from '@/lib/rbac';
@@ -90,11 +92,13 @@ export default function TransformationWorkbenchPage() {
   const [selectedInputVersions, setSelectedInputVersions] = useState<Record<string, string>>({});
   const [runParametersText, setRunParametersText] = useState('');
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [selectedPreviewOutput, setSelectedPreviewOutput] = useState<string>('');
   const [logEntries, setLogEntries] = useState<TransformationRunLogEntryDto[]>([]);
   const [error, setError] = useState<unknown>(null);
 
   const cursorOffsetRef = useRef(0);
   const activeLogRunIdRef = useRef<string | null>(null);
+  const lastDraftInvalidatedRunIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (projectId && selectedProjectId !== projectId) {
@@ -149,6 +153,12 @@ export default function TransformationWorkbenchPage() {
     queryFn: () => pipelineApi.getRun(selectedRunId!),
     enabled: Boolean(me && selectedRunId),
     refetchInterval: (q) => (isNonTerminalRunStatus(q.state.data?.status) ? 2500 : false),
+  });
+
+  const currentDraftQuery = useQuery({
+    queryKey: ['transformer-draft', nodeId],
+    queryFn: () => pipelineApi.getCurrentDraft(nodeId),
+    enabled: Boolean(me && nodeId),
   });
 
   const activeImages = useMemo(
@@ -281,6 +291,44 @@ export default function TransformationWorkbenchPage() {
   const selectedRun =
     selectedRunQuery.data ?? runs.find((r) => r.id === selectedRunId) ?? null;
 
+  const isSelectedExecTestSuccess =
+    selectedRun?.runMode === TransformationRunMode.EXEC_TEST &&
+    selectedRun.status === TransformationRunStatus.SUCCESS;
+
+  const execTestResultQuery = useQuery({
+    queryKey: ['exec-test-result', selectedRun?.id],
+    queryFn: () => pipelineApi.getExecTestResult(selectedRun!.id),
+    enabled: Boolean(me && isSelectedExecTestSuccess && selectedRun?.id),
+    retry: false,
+  });
+
+  // Invalidate currentDraft whenever a polled EXECUTE run finishes with SUCCESS
+  useEffect(() => {
+    if (
+      selectedRun?.runMode === TransformationRunMode.EXECUTE &&
+      selectedRun.status === TransformationRunStatus.SUCCESS &&
+      lastDraftInvalidatedRunIdRef.current !== selectedRun.id
+    ) {
+      lastDraftInvalidatedRunIdRef.current = selectedRun.id;
+      void queryClient.invalidateQueries({ queryKey: ['transformer-draft', nodeId] });
+    }
+  }, [selectedRun?.id, selectedRun?.runMode, selectedRun?.status, nodeId, queryClient]);
+
+  const previewOutputNames = useMemo(
+    () => Object.keys(execTestResultQuery.data?.outputs ?? {}),
+    [execTestResultQuery.data],
+  );
+
+  useEffect(() => {
+    if (previewOutputNames.length === 0) {
+      setSelectedPreviewOutput('');
+      return;
+    }
+    if (!previewOutputNames.includes(selectedPreviewOutput)) {
+      setSelectedPreviewOutput(previewOutputNames[0]!);
+    }
+  }, [previewOutputNames, selectedPreviewOutput]);
+
   // Incremental log polling (2s while non-terminal + final tail fetch when terminal)
   useEffect(() => {
     if (!me || !selectedRunId) {
@@ -398,40 +446,58 @@ export default function TransformationWorkbenchPage() {
     onError: (err) => setError(err),
   });
 
+  const buildRunPayload = () => {
+    if (!activeVersion) {
+      throw new Error('Save a transformation version before running.');
+    }
+    const inputVersions: Record<string, string> = {};
+    for (const [inputKey] of activeInputContractEntries) {
+      const versionId = selectedInputVersions[inputKey];
+      if (!versionId) {
+        throw new Error(`Select an explicit dataset version for input "${inputKey}".`);
+      }
+      inputVersions[inputKey] = versionId;
+    }
+
+    let parsedParams: Record<string, unknown> | null = null;
+    if (runParametersText.trim()) {
+      const parsed: unknown = JSON.parse(runParametersText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Run parameters must be a valid JSON object.');
+      }
+      parsedParams = parsed as Record<string, unknown>;
+    }
+
+    return {
+      transformationVersionId: activeVersion.id,
+      inputVersions,
+      parameters: parsedParams,
+    };
+  };
+
   const execTestMutation = useMutation({
-    mutationFn: () => {
-      if (!activeVersion) {
-        throw new Error('Save a transformation version before running exec-test.');
-      }
-      const inputVersions: Record<string, string> = {};
-      for (const [inputKey] of activeInputContractEntries) {
-        const versionId = selectedInputVersions[inputKey];
-        if (!versionId) {
-          throw new Error(`Select an explicit dataset version for input "${inputKey}".`);
-        }
-        inputVersions[inputKey] = versionId;
-      }
+    mutationFn: () =>
+      pipelineApi.execTest(pipelineId, nodeId, buildRunPayload(), generateIdempotencyKey()),
+    onSuccess: async (accepted) => {
+      setError(null);
+      activeLogRunIdRef.current = accepted.run.id;
+      cursorOffsetRef.current = 0;
+      setLogEntries([]);
+      setSelectedRunId(accepted.run.id);
+      await queryClient.invalidateQueries({ queryKey: ['transformer-runs', nodeId] });
+      await queryClient.invalidateQueries({ queryKey: ['transformation-run', accepted.run.id] });
+    },
+    onError: (err) => setError(err),
+  });
 
-      let parsedParams: Record<string, unknown> | null = null;
-      if (runParametersText.trim()) {
-        const parsed: unknown = JSON.parse(runParametersText);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Run parameters must be a valid JSON object.');
-        }
-        parsedParams = parsed as Record<string, unknown>;
-      }
-
-      return pipelineApi.execTest(
+  const executeMutation = useMutation({
+    mutationFn: () =>
+      pipelineApi.executeTransformation(
         pipelineId,
         nodeId,
-        {
-          transformationVersionId: activeVersion.id,
-          inputVersions,
-          parameters: parsedParams,
-        },
+        buildRunPayload(),
         generateIdempotencyKey(),
-      );
-    },
+      ),
     onSuccess: async (accepted) => {
       setError(null);
       activeLogRunIdRef.current = accepted.run.id;
@@ -475,22 +541,51 @@ export default function TransformationWorkbenchPage() {
       }
     >
       <div className="space-y-6">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Link href={`/projects/${projectId}`} className="hover:text-indigo-600 hover:underline">
-            Project Detail
-          </Link>
-          <span>/</span>
-          <Link
-            href={`/projects/${projectId}/pipelines`}
-            data-testid="breadcrumb-pipelines"
-            className="hover:text-indigo-600 hover:underline"
-          >
-            Pipelines
-          </Link>
-          <span>/</span>
-          <span className="font-medium text-slate-700">
-            {currentNode?.nodeKey ?? 'Transformer'}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <Link href={`/projects/${projectId}`} className="hover:text-indigo-600 hover:underline">
+              Project Detail
+            </Link>
+            <span>/</span>
+            <Link
+              href={`/projects/${projectId}/pipelines`}
+              data-testid="breadcrumb-pipelines"
+              className="hover:text-indigo-600 hover:underline"
+            >
+              Pipelines
+            </Link>
+            <span>/</span>
+            <span className="font-medium text-slate-700">
+              {currentNode?.nodeKey ?? 'Transformer'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/projects/${projectId}/pipelines/${pipelineId}`}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Back to DAG Graph
+            </Link>
+            <Link
+              href={`/projects/${projectId}/pipelines/${pipelineId}/transformers/${nodeId}/draft`}
+              data-testid="open-draft-review-link"
+              className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <span>Review & Publish Draft</span>
+              {currentDraftQuery.data && (
+                <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  Active
+                </span>
+              )}
+            </Link>
+            <Link
+              href={`/projects/${projectId}/executions?transformerNodeId=${nodeId}`}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Execution History
+            </Link>
+          </div>
         </div>
 
         <ErrorAlert
@@ -798,15 +893,26 @@ export default function TransformationWorkbenchPage() {
               </p>
             </div>
             {canExecuteTransform && (
-              <button
-                type="button"
-                disabled={execTestMutation.isPending || !allInputVersionsSelected}
-                data-testid="run-exec-test-btn"
-                onClick={() => execTestMutation.mutate()}
-                className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-              >
-                {execTestMutation.isPending ? 'Queueing...' : 'Run Exec Test'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={execTestMutation.isPending || !allInputVersionsSelected}
+                  data-testid="run-exec-test-btn"
+                  onClick={() => execTestMutation.mutate()}
+                  className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {execTestMutation.isPending ? 'Queueing...' : 'Run Exec Test'}
+                </button>
+                <button
+                  type="button"
+                  disabled={executeMutation.isPending || !allInputVersionsSelected}
+                  data-testid="run-execute-btn"
+                  onClick={() => executeMutation.mutate()}
+                  className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {executeMutation.isPending ? 'Queueing...' : 'Execute (Generate Draft)'}
+                </button>
+              </div>
             )}
           </div>
 
@@ -986,6 +1092,136 @@ export default function TransformationWorkbenchPage() {
               </div>
             </div>
           </div>
+
+          {isSelectedExecTestSuccess && (
+            <div
+              data-testid="exec-test-preview-panel"
+              className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Exec Test Output Preview
+                </h3>
+                {execTestResultQuery.data && (
+                  <span className="text-[11px] text-slate-500">
+                    Expires: {new Date(execTestResultQuery.data.expiresAt).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              {execTestResultQuery.isLoading && (
+                <p className="text-xs text-slate-500">Loading preview...</p>
+              )}
+
+              {execTestResultQuery.error instanceof ApiClientError &&
+              (execTestResultQuery.error.status === 410 ||
+                execTestResultQuery.error.code === ErrorCode.EXEC_TEST_RESULT_EXPIRED) ? (
+                <div
+                  data-testid="exec-test-expired-banner"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"
+                >
+                  Test preview has expired (30-minute TTL). Re-run Exec Test to generate a fresh
+                  preview.
+                </div>
+              ) : execTestResultQuery.error ? (
+                <ErrorAlert error={execTestResultQuery.error} />
+              ) : null}
+
+              {execTestResultQuery.data && previewOutputNames.length > 0 && (
+                <>
+                  <div className="flex flex-wrap gap-1.5">
+                    {previewOutputNames.map((outName) => (
+                      <button
+                        key={outName}
+                        type="button"
+                        onClick={() => setSelectedPreviewOutput(outName)}
+                        className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold ${
+                          selectedPreviewOutput === outName
+                            ? 'bg-indigo-600 text-white'
+                            : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {outName}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(() => {
+                    const activePreview =
+                      execTestResultQuery.data.outputs[selectedPreviewOutput];
+                    if (!activePreview) return null;
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                          <span>
+                            Total rows: <strong>{activePreview.rowCount}</strong>
+                          </span>
+                          <span>
+                            Sampled: <strong>{activePreview.sampleRowCount}</strong>
+                          </span>
+                          {activePreview.truncated && (
+                            <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              Truncated to preview limit
+                            </span>
+                          )}
+                        </div>
+                        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                          <table
+                            data-testid="exec-test-preview-table"
+                            className="min-w-full divide-y divide-slate-200 text-left text-xs"
+                          >
+                            <thead className="bg-slate-100">
+                              <tr>
+                                {activePreview.columns.map((col) => (
+                                  <th
+                                    key={col}
+                                    className="px-3 py-1.5 font-mono text-[11px] font-semibold text-slate-700"
+                                  >
+                                    {col}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {activePreview.rows.map((row, rowIdx) => (
+                                <tr key={rowIdx}>
+                                  {activePreview.columns.map((col) => {
+                                    const val = row[col];
+                                    return (
+                                      <td
+                                        key={col}
+                                        className="whitespace-nowrap px-3 py-1.5 font-mono text-[11px] text-slate-700"
+                                      >
+                                        {val === null || val === undefined
+                                          ? 'null'
+                                          : typeof val === 'object'
+                                            ? JSON.stringify(val)
+                                            : String(val)}
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                              {activePreview.rows.length === 0 && (
+                                <tr>
+                                  <td
+                                    colSpan={Math.max(1, activePreview.columns.length)}
+                                    className="px-3 py-4 text-center text-slate-500"
+                                  >
+                                    0 rows returned.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </AppShell>
