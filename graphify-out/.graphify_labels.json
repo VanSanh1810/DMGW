@@ -1,9 +1,7 @@
 {
-  "1": "Governance Rules & Conflicts",
   "3": "Architecture & SRS Baseline",
   "4": "HTTP Pipeline & Idempotency",
   "7": "API, DB & State Specs",
-  "10": "Environment Config & Migrations",
   "12": "Root Workspace Tooling Manifest",
   "14": "Web App Package Manifest",
   "17": "Datasets REST Controller",
@@ -14,7 +12,6 @@
   "34": "Shared Package Manifest",
   "38": "Schemas & Validation Controller",
   "41": "Organizations REST Controller",
-  "44": "Auth REST Controller",
   "45": "Projects REST Controller",
   "47": "Data Sources REST Controller",
   "53": "Backend NPM Scripts",

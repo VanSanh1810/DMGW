@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { type NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
@@ -11,7 +12,8 @@ async function bootstrap(): Promise<void> {
   const env = getEnv();
   const logger = new JsonLoggerService();
 
-  const app = await NestFactory.create(AppModule, { logger });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger });
+  app.set('trust proxy', 1);
   app.setGlobalPrefix('api/v1');
   app.use(cookieParser());
   app.enableCors({

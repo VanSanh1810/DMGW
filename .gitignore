@@ -10,6 +10,12 @@ test-results/
 .env
 .env.local
 .env.*.local
+.env.prod
+.env.prod.smoke
+*.key
+*.pem
+deploy/nginx/certs/
+.tmp-smoke-sandbox/
 *.tsbuildinfo
 *.log
 .DS_Store

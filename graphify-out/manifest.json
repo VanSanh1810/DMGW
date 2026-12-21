@@ -258,10 +258,10 @@
     "semantic_hash": "95fccf6748e87fab519b3afa3c1aec17"
   },
   "apps/backend/src/main.api.ts": {
-    "mtime": 1797736214.789105,
-    "seen": 1797770456.8995352,
-    "ast_hash": "25ba555655bcdf3a40d61f63562aaf0c",
-    "semantic_hash": "25ba555655bcdf3a40d61f63562aaf0c"
+    "mtime": 1797863843.0971425,
+    "seen": 1797865736.00488,
+    "ast_hash": "665f31f9c071f1ae35f6e470a7d541db",
+    "semantic_hash": ""
   },
   "apps/backend/src/main.worker.ts": {
     "mtime": 1797736215.0592246,
@@ -768,10 +768,10 @@
     "semantic_hash": "9e2b8fc4ca566ffdf4114fd6ea3329ce"
   },
   "apps/web/next.config.ts": {
-    "mtime": 1797735408.6297958,
-    "seen": 1797770456.8997295,
-    "ast_hash": "b7ee6f79a699eaa2a199bfeebb303289",
-    "semantic_hash": "b7ee6f79a699eaa2a199bfeebb303289"
+    "mtime": 1797863842.7545335,
+    "seen": 1797865736.0239918,
+    "ast_hash": "393d24775eee79b23899a8b93d0d4e10",
+    "semantic_hash": ""
   },
   "apps/web/package.json": {
     "mtime": 1797735408.4224625,
@@ -930,10 +930,10 @@
     "semantic_hash": "fee5ac8167f8fc477cf5a6b7cc8abe3a"
   },
   "apps/web/src/lib/env.ts": {
-    "mtime": 1797736331.738937,
-    "seen": 1797770456.8997726,
-    "ast_hash": "86bde51e7ab6c4d316737822330d95df",
-    "semantic_hash": "86bde51e7ab6c4d316737822330d95df"
+    "mtime": 1797863842.8966696,
+    "seen": 1797865736.0300333,
+    "ast_hash": "5de5c7004115aa6cf6576ffbd094cf20",
+    "semantic_hash": ""
   },
   "apps/web/src/lib/intake-api.ts": {
     "mtime": 1797742714.0993679,
@@ -1719,6 +1719,48 @@
     "mtime": 1797818006.169748,
     "seen": 1797818210.7307959,
     "ast_hash": "ca6293e429658c69394c8ba314cd6930",
+    "semantic_hash": ""
+  },
+  "deploy/scripts/backup-db.sh": {
+    "mtime": 1797863940.2761374,
+    "seen": 1797865736.0311747,
+    "ast_hash": "3db302f113bd704798080b9fde72c637",
+    "semantic_hash": ""
+  },
+  "deploy/scripts/generate-self-signed-tls.sh": {
+    "mtime": 1797863940.666129,
+    "seen": 1797865736.0311778,
+    "ast_hash": "4517b6ec2b274249468458b98a0e254e",
+    "semantic_hash": ""
+  },
+  "deploy/scripts/prod-up.sh": {
+    "mtime": 1797863940.0724359,
+    "seen": 1797865736.0311804,
+    "ast_hash": "1c0853f2b8ff09f9cc2c0bf3a11bec1a",
+    "semantic_hash": ""
+  },
+  "deploy/scripts/restore-db.sh": {
+    "mtime": 1797863940.5092988,
+    "seen": 1797865736.0311825,
+    "ast_hash": "bbefe848488049dd1dc44f75c2cc3ad2",
+    "semantic_hash": ""
+  },
+  "docker-compose.prod.smoke.override.yml": {
+    "mtime": 1797863939.6596735,
+    "seen": 1797865736.0313268,
+    "ast_hash": "f57dce8a75f52a116542dc928fe2dec0",
+    "semantic_hash": ""
+  },
+  "docker-compose.prod.yml": {
+    "mtime": 1797863939.470248,
+    "seen": 1797865736.031329,
+    "ast_hash": "a61cfa3d0f26094d644c44a8f4bf626a",
+    "semantic_hash": ""
+  },
+  "docs/ops/PRODUCTION_DEPLOY.md": {
+    "mtime": 1797863940.8358245,
+    "seen": 1797865736.0397382,
+    "ast_hash": "2a00cbfa6b008e23ec0de5fe76231a7f",
     "semantic_hash": ""
   }
 }
