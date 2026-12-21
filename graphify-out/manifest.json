@@ -12,10 +12,10 @@
     "semantic_hash": ""
   },
   "apps/backend/package.json": {
-    "mtime": 1797742562.4369576,
-    "seen": 1797770456.8994584,
-    "ast_hash": "3595041106ff1e60a75d11ec52fb0aeb",
-    "semantic_hash": "3595041106ff1e60a75d11ec52fb0aeb"
+    "mtime": 1797818005.8592536,
+    "seen": 1797818210.6858056,
+    "ast_hash": "c087b4fcc748fb1b94a88d3f5cde548e",
+    "semantic_hash": ""
   },
   "apps/backend/src/app.module.ts": {
     "mtime": 1797736214.1625042,
@@ -1308,9 +1308,9 @@
     "semantic_hash": ""
   },
   "scripts/dev.mjs": {
-    "mtime": 1797785257.816536,
-    "seen": 1797785428.7167616,
-    "ast_hash": "b6dd03bb5298d1722ab97250785cc52d",
+    "mtime": 1797818006.0109105,
+    "seen": 1797818210.7259965,
+    "ast_hash": "06228c226b8d44ce27b21024c899c371",
     "semantic_hash": ""
   },
   "docs/governance/conflicts/CONFLICTS_v1.5_phase5.md": {
@@ -1695,6 +1695,30 @@
     "mtime": 1797812304.9679751,
     "seen": 1797816009.6972768,
     "ast_hash": "eaf0c9fb56e451ee6d0356cb9ae129cb",
+    "semantic_hash": ""
+  },
+  "apps/backend/scripts/dev-watch.mjs": {
+    "mtime": 1797818094.336641,
+    "seen": 1797818210.685811,
+    "ast_hash": "2ee0a16a4cdb6c4bfec22698ee6f6e04",
+    "semantic_hash": ""
+  },
+  "docs/governance/INCIDENTS.md": {
+    "mtime": 1797818006.3574488,
+    "seen": 1797818210.7275262,
+    "ast_hash": "09e61ab3e2fa7a7ac59f21dad7617006",
+    "semantic_hash": ""
+  },
+  "docs/governance/PHASE_8_HANDOFF.md": {
+    "mtime": 1797816040.6543512,
+    "seen": 1797818210.728898,
+    "ast_hash": "4d0b8a097f7bdda9a930488a775ab487",
+    "semantic_hash": ""
+  },
+  "docs/governance/incidents/INCIDENTS_v1.0_dev_runtime.md": {
+    "mtime": 1797818006.169748,
+    "seen": 1797818210.7307959,
+    "ast_hash": "ca6293e429658c69394c8ba314cd6930",
     "semantic_hash": ""
   }
 }

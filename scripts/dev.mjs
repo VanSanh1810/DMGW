@@ -27,9 +27,18 @@ const REQUIRED_CONTAINERS = [
 ];
 
 const SERVICES = [
-  { name: 'api', color: '\x1b[36m', script: 'dev:api' },
-  { name: 'worker', color: '\x1b[33m', script: 'dev:worker' },
-  { name: 'web', color: '\x1b[35m', script: 'dev:web' },
+  {
+    name: 'backend',
+    color: '\x1b[36m',
+    commandArgs: ['--filter', '@dmgw/backend', 'dev:backend'],
+    rawOutput: true,
+  },
+  {
+    name: 'web',
+    color: '\x1b[35m',
+    commandArgs: ['dev:web'],
+    rawOutput: false,
+  },
 ];
 const RESET = '\x1b[0m';
 
@@ -167,16 +176,18 @@ async function main() {
   process.on('SIGTERM', () => shutdown(0));
 
   for (const svc of SERVICES) {
-    const child = spawn('pnpm', [svc.script], {
+    const child = spawn('pnpm', svc.commandArgs, {
       cwd: ROOT,
       shell: IS_WIN,
       detached: !IS_WIN,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: svc.rawOutput ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, FORCE_COLOR: '1' },
     });
-    const tag = `${svc.color}[${svc.name.padEnd(6)}]${RESET}`;
-    prefixStream(child.stdout, tag, process.stdout);
-    prefixStream(child.stderr, tag, process.stderr);
+    if (!svc.rawOutput) {
+      const tag = `${svc.color}[${svc.name.padEnd(6)}]${RESET}`;
+      prefixStream(child.stdout, tag, process.stdout);
+      prefixStream(child.stderr, tag, process.stderr);
+    }
 
     child.on('exit', (code) => {
       if (!shuttingDown) {
