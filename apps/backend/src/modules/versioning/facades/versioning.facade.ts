@@ -26,7 +26,10 @@ import {
   DatabaseService,
   type TransactionContext,
 } from '../../../core/infrastructure/database/database.service';
-import { datasetVersions } from '../../../core/infrastructure/database/schema/versioning.schema';
+import {
+  datasetVersions,
+  deliveries,
+} from '../../../core/infrastructure/database/schema/versioning.schema';
 import { DuckDbHttpfsService } from '../../../core/infrastructure/duckdb/duckdb.module';
 import { S3Service } from '../../../core/infrastructure/s3/s3.module';
 import {
@@ -182,6 +185,19 @@ export class VersioningFacade {
       .select({ datasetId: datasetVersions.datasetId })
       .from(datasetVersions)
       .where(eq(datasetVersions.id, versionId))
+      .limit(1);
+    return rows[0]?.datasetId ?? null;
+  }
+
+  async resolveDatasetIdForDelivery(
+    deliveryId: string,
+    tx?: TransactionContext,
+  ): Promise<string | null> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ datasetId: deliveries.datasetId })
+      .from(deliveries)
+      .where(eq(deliveries.id, deliveryId))
       .limit(1);
     return rows[0]?.datasetId ?? null;
   }

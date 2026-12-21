@@ -13,7 +13,9 @@ import {
   DatasetVersionStatus,
   DataSourceStatus,
   DeleteCandidateDecision,
+  DeliveryStatus,
   EntityStatus,
+  ExportFormat,
   FileFormat,
   ImportMode,
   LogStreamType,
@@ -1882,4 +1884,90 @@ export interface InitialLineageResponseDto {
     name: string;
   } | null;
   initialExpansion: ExpandLineageResponseDto;
+}
+
+// --- Phase 8: Export Delivery & Retention Cleanup DTOs ---
+
+export const EXPORT_DELIVERY_JOB = 'export-delivery' as const;
+export const RETENTION_CLEANUP_JOB = 'retention-cleanup' as const;
+
+export interface ExportDeliveryJobPayload {
+  deliveryId: BigIntId;
+  datasetId: BigIntId;
+  datasetVersionId: BigIntId;
+  projectId: BigIntId;
+  organizationId: BigIntId;
+  exportFormat: ExportFormat;
+  exportedBy: BigIntId;
+  correlationId?: string | null;
+}
+
+export interface CreateExportRequestDto {
+  datasetVersionId: BigIntId;
+  exportFormat: ExportFormat;
+  reason?: string | null;
+}
+
+export interface DeliveryArtifactDto {
+  id: BigIntId;
+  deliveryId: BigIntId;
+  fileName: string;
+  fileSizeBytes: BigIntId;
+  fileChecksum: string;
+  recordCount: number;
+  createdAt: string;
+}
+
+export interface DeliveryDto {
+  id: BigIntId;
+  datasetId: BigIntId;
+  datasetCode?: string;
+  datasetName?: string;
+  datasetVersionId: BigIntId;
+  versionNumber?: number;
+  versionStatus?: DatasetVersionStatus;
+  versionContentHash?: string;
+  isOutdated?: boolean;
+  schemaVersionId?: BigIntId;
+  schemaVersionNumber?: number;
+  exportFormat: ExportFormat;
+  status: DeliveryStatus;
+  bullmqJobId: string | null;
+  errorSummary: string | null;
+  exportedBy: BigIntId;
+  exportedByName?: string;
+  exportedByEmail?: string;
+  exportedAt: string;
+  completedAt: string | null;
+  updatedAt: string;
+  artifacts: DeliveryArtifactDto[];
+}
+
+export interface DeliveryDetailDto extends DeliveryDto {
+  projectId?: BigIntId;
+}
+
+export interface ExportAcceptedResponseDto {
+  jobId: string;
+  resourceId: BigIntId;
+  status: 'QUEUED';
+  delivery: DeliveryDto;
+}
+
+export interface RetentionProjectResultDto {
+  projectId: BigIntId;
+  retentionDays: number;
+  cutoffIso: string;
+  deletedRunLogsCount: number;
+  queuedErrorReportsCount: number;
+  error?: string | null;
+}
+
+export interface RetentionCleanupSummaryDto {
+  executedAt: string;
+  processedProjectCount: number;
+  failedProjectCount: number;
+  totalDeletedRunLogs: number;
+  totalQueuedErrorReports: number;
+  projects: RetentionProjectResultDto[];
 }

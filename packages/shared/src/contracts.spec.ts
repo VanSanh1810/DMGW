@@ -19,17 +19,21 @@ import {
   DatasetVersionOperationType,
   DatasetVersionStatus,
   DeleteCandidateDecision,
+  DeliveryStatus,
   EXEC_TEST_MAX_JSON_BYTES,
   EXEC_TEST_MAX_PREVIEW_ROWS,
   EXEC_TEST_REDIS_KEY_PREFIX,
   EXEC_TEST_TTL_SEC,
+  EXPORT_DELIVERY_JOB,
   EntityStatus,
+  ExportFormat,
   FileFormat,
   IDEMPOTENCY_CLEANUP_JOB,
   INTAKE_PROCESS_BATCH_JOB,
   LogStreamType,
   PipelineEdgeRole,
   PipelineNodeType,
+  RETENTION_CLEANUP_JOB,
   SANDBOX_REAPER_JOB,
   TRANSFORM_RUN_JOB,
   TransformationRunMode,
@@ -38,12 +42,16 @@ import {
   type AuditEventDto,
   type AuditEventListQueryDto,
   type CancelTransformationRunResponseDto,
+  type CreateExportRequestDto,
   type CreatePipelineRequestDto,
   type CreateTransformationVersionRequestDto,
   type CreateTransformerNodeRequestDto,
   type DatasetVersionChangesDto,
   type DatasetVersionDetailDto,
   type DatasetVersionDto,
+  type DeliveryArtifactDto,
+  type DeliveryDetailDto,
+  type DeliveryDto,
   type ExecTestAcceptedResponseDto,
   type ExecTestResultDto,
   type ExecTestTransformationRequestDto,
@@ -52,6 +60,8 @@ import {
   type ExecutionDto,
   type ExpandLineageRequestDto,
   type ExpandLineageResponseDto,
+  type ExportAcceptedResponseDto,
+  type ExportDeliveryJobPayload,
   type InitialLineageResponseDto,
   type PipelineDto,
   type PipelineGraphDto,
@@ -63,6 +73,8 @@ import {
   type RejectDraftRequestDto,
   type RejectDraftResponseDto,
   type RestorePipelineVersionRequestDto,
+  type RetentionCleanupSummaryDto,
+  type RetentionProjectResultDto,
   type SavePipelineGraphRequestDto,
   type TransformRunJobPayload,
   type TransformationDraftDto,
@@ -619,5 +631,95 @@ describe('@dmgw/shared RBAC & Config baseline contracts', () => {
     expect(pubResp.publishedOutputs).toHaveLength(1);
     expect(expandReq.direction).toBe('UPSTREAM');
     expect(initLineage.root.originType).toBe('TRANSFORMATION');
+  });
+
+  it('exports Phase 8 export delivery & retention cleanup job constants, enums, and DTO shapes', () => {
+    expect(EXPORT_DELIVERY_JOB).toBe('export-delivery');
+    expect(RETENTION_CLEANUP_JOB).toBe('retention-cleanup');
+    expect(Object.values(DeliveryStatus)).toEqual(['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED']);
+    expect(Object.values(ExportFormat)).toEqual(['XLSX', 'CSV']);
+
+    const jobPayload: ExportDeliveryJobPayload = {
+      deliveryId: '400',
+      datasetId: '21',
+      datasetVersionId: '51',
+      projectId: '5',
+      organizationId: '6',
+      exportFormat: ExportFormat.CSV,
+      exportedBy: '7',
+      correlationId: 'corr-export-1',
+    };
+    const createExport: CreateExportRequestDto = {
+      datasetVersionId: '51',
+      exportFormat: ExportFormat.XLSX,
+      reason: 'Quarterly handoff',
+    };
+    const artifact: DeliveryArtifactDto = {
+      id: '401',
+      deliveryId: '400',
+      fileName: 'customers_v1.csv',
+      fileSizeBytes: '1024',
+      fileChecksum: 'b'.repeat(64),
+      recordCount: 10,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const delivery: DeliveryDto = {
+      id: '400',
+      datasetId: '21',
+      datasetCode: 'CUSTOMERS',
+      datasetName: 'Customers',
+      datasetVersionId: '51',
+      versionNumber: 1,
+      versionStatus: DatasetVersionStatus.PUBLISHED,
+      versionContentHash: 'a'.repeat(64),
+      isOutdated: false,
+      schemaVersionId: '30',
+      schemaVersionNumber: 1,
+      exportFormat: ExportFormat.CSV,
+      status: DeliveryStatus.COMPLETED,
+      bullmqJobId: 'job-export-1',
+      errorSummary: null,
+      exportedBy: '7',
+      exportedByName: 'Admin',
+      exportedByEmail: 'admin@dmgw.local',
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      completedAt: '2026-01-01T00:01:00.000Z',
+      updatedAt: '2026-01-01T00:01:00.000Z',
+      artifacts: [artifact],
+    };
+    const detail: DeliveryDetailDto = {
+      ...delivery,
+      projectId: '5',
+    };
+    const accepted: ExportAcceptedResponseDto = {
+      jobId: 'job-export-1',
+      resourceId: delivery.id,
+      status: 'QUEUED',
+      delivery: { ...delivery, status: DeliveryStatus.QUEUED, completedAt: null, artifacts: [] },
+    };
+    const projectResult: RetentionProjectResultDto = {
+      projectId: '5',
+      retentionDays: 30,
+      cutoffIso: '2025-12-02T00:00:00.000Z',
+      deletedRunLogsCount: 12,
+      queuedErrorReportsCount: 3,
+      error: null,
+    };
+    const cleanupSummary: RetentionCleanupSummaryDto = {
+      executedAt: '2026-01-01T00:00:00.000Z',
+      processedProjectCount: 1,
+      failedProjectCount: 0,
+      totalDeletedRunLogs: 12,
+      totalQueuedErrorReports: 3,
+      projects: [projectResult],
+    };
+
+    expect(jobPayload.exportFormat).toBe('CSV');
+    expect(createExport.exportFormat).toBe('XLSX');
+    expect(artifact.recordCount).toBe(10);
+    expect(detail.projectId).toBe('5');
+    expect(accepted.status).toBe('QUEUED');
+    expect(cleanupSummary.totalDeletedRunLogs).toBe(12);
+    expect(cleanupSummary.totalQueuedErrorReports).toBe(3);
   });
 });

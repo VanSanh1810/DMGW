@@ -12,7 +12,7 @@
  */
 import { type EntityStatus, MemberStatus } from '@dmgw/shared';
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   DatabaseService,
   type TransactionContext,
@@ -87,6 +87,21 @@ export class WorkspaceFacade {
       .limit(1);
     const row = rows[0];
     return row ? { ...row, status: row.status as EntityStatus } : null;
+  }
+
+  async listAllProjects(tx?: TransactionContext): Promise<WorkspaceProjectRef[]> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({
+        id: projects.id,
+        organizationId: projects.organizationId,
+        code: projects.code,
+        name: projects.name,
+        status: projects.status,
+      })
+      .from(projects)
+      .orderBy(asc(projects.id));
+    return rows.map((row) => ({ ...row, status: row.status as EntityStatus }));
   }
 
   async isActiveOrgMember(

@@ -20,9 +20,9 @@
  * STRICT FACADE BOUNDARY: Other modules MUST NOT import tables from pipeline.schema.ts directly.
  * All cross-module reads/writes go through PipelineFacade with optional TransactionContext.
  */
-import { PipelineNodeType } from '@dmgw/shared';
+import { PipelineNodeType, TransformationRunStatus } from '@dmgw/shared';
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import {
   DatabaseService,
   type TransactionContext,
@@ -33,6 +33,7 @@ import {
   executions,
   pipelineNodes,
   pipelines,
+  transformationRunLogs,
   transformationRuns,
 } from '../../../core/infrastructure/database/schema/pipeline.schema';
 
@@ -184,5 +185,45 @@ export class PipelineFacade {
       .where(eq(executions.id, executionId))
       .limit(1);
     return rows[0]?.projectId ?? null;
+  }
+
+  async deleteExpiredTransformationRunLogs(
+    projectId: string,
+    cutoffDate: Date,
+    tx?: TransactionContext,
+  ): Promise<number> {
+    const db = this.database.executor(tx);
+    const runRows = await db
+      .select({ id: transformationRuns.id })
+      .from(transformationRuns)
+      .innerJoin(pipelineNodes, eq(transformationRuns.transformerNodeId, pipelineNodes.id))
+      .innerJoin(pipelines, eq(pipelineNodes.pipelineId, pipelines.id))
+      .where(
+        and(
+          eq(pipelines.projectId, projectId),
+          inArray(transformationRuns.status, [
+            TransformationRunStatus.SUCCESS,
+            TransformationRunStatus.FAILED,
+            TransformationRunStatus.TIMEOUT,
+            TransformationRunStatus.CANCELLED,
+            TransformationRunStatus.SYSTEM_ERROR,
+          ]),
+        ),
+      );
+
+    if (runRows.length === 0) return 0;
+
+    const runIds = runRows.map((r) => r.id);
+    const deleted = await db
+      .delete(transformationRunLogs)
+      .where(
+        and(
+          inArray(transformationRunLogs.transformationRunId, runIds),
+          lt(transformationRunLogs.createdAt, cutoffDate),
+        ),
+      )
+      .returning({ id: transformationRunLogs.id });
+
+    return deleted.length;
   }
 }

@@ -53,6 +53,19 @@ export async function createIsolatedTestDb(options: { seed?: boolean } = { seed:
   }
 
   const databaseUrl = buildTestDbUrl(adminUrl, dbName);
+
+  // Offset transformation_runs.id per cloned DB so parallel Jest workers never collide on shared Redis `dmgw:exec-test:{runId}` keys.
+  const runSeqStart = (Number(BigInt(`0x${uid}`) % 500_000n) + 1) * 1000;
+  const seqPool = new Pool({ connectionString: databaseUrl });
+  try {
+    await seqPool.query(
+      `SELECT setval(pg_get_serial_sequence('transformation_runs', 'id'), $1, false)`,
+      [runSeqStart],
+    );
+  } finally {
+    await seqPool.end();
+  }
+
   let bootstrapAdminId = '';
   if (options.seed !== false) {
     const seedRes = await seedDatabase({ databaseUrl });

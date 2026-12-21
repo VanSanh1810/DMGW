@@ -1,22 +1,22 @@
 # Graph Report - DMGW  (2026-12-21)
 
 ## Corpus Check
-- 266 files · ~255,788 words
+- 282 files · ~279,613 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 29 file(s) not represented in the graph (top: (none) 29)
 
 ## Summary
-- 3003 nodes · 10379 edges · 113 communities (95 shown, 18 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 947 edges (avg confidence: 0.87)
+- 3185 nodes · 11110 edges · 131 communities (105 shown, 26 thin omitted)
+- Extraction: 90% EXTRACTED · 10% INFERRED · 0% AMBIGUOUS · INFERRED: 1063 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `90286dbf`
+- Built from commit: `6e9e08a2`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- src/index.ts
+- AppShell
 - Governance Rules & Conflicts
 - DatabaseService
 - Architecture & SRS Baseline
@@ -27,14 +27,14 @@
 - api-client.ts
 - DatasetVersionStatus
 - Environment Config & Migrations
-- dev.mjs
+- ref_node_crypto
 - Root Workspace Tooling Manifest
-- drizzle-orm
+- dataset.facade.ts
 - Web App Package Manifest
-- DatasetsService
+- .getUsersByIds
 - worker.module.ts
 - Datasets REST Controller
-- AppError
+- .getUserById
 - Change Requests REST Controller
 - ConfigController
 - .executeApply
@@ -51,15 +51,14 @@
 - PipelineController
 - .recordEvent
 - Shared Package Manifest
-- backend/package.json
+- export.service.ts
 - IntakeFacade
 - domain-policy.guard.ts
 - Schemas & Validation Controller
 - pipeline.dto.ts
-- contracts.spec.ts
 - Organizations REST Controller
 - transformation-run.service.ts
-- change-request.service.ts
+- change-requests-apply.int-spec.ts
 - Auth REST Controller
 - Projects REST Controller
 - [nodeId]/page.tsx
@@ -78,11 +77,11 @@
 - Base TypeScript Compiler Options
 - Workspace TypeScript Configs
 - Web TypeScript Compiler Options
-- AppShell
-- Batch Detail UI Page
-- ReconciliationService
+- app-shell.tsx
+- [batchId]/page.tsx
+- ReconciliationFacade
 - Backend TS Decorator Options
-- [reconciliationId]/page.tsx
+- conflicts/page.tsx
 - MinIO Init Compose Service
 - Docker Compose Healthchecks
 - Shared TS Declaration Options
@@ -94,87 +93,105 @@
 - E2E TypeScript Config
 - versioning-query.helper.ts
 - Idempotency Integration Test Stub
-- Conflict Resolution Card UI
+- VersioningFacade
 - postgres
 - Postgres Compose Environment
-- sandbox-reaper.service.spec.ts
+- pipeline-api.ts
 - PNPM Workspace Config
-- Additive Protected Core & Facade Amendments (`INFO-19` .. `INFO-21`)
+- IdempotencyService
 - sandbox-reaper.service.ts
 - .createVersion
 - audit-history-view.tsx
-- imports/page.tsx
+- JsonLoggerService
 - pipeline.controller.ts
 - [versionId]/page.tsx
-- config.service.ts
+- change-request.service.ts
 - lineage/[versionId]/page.tsx
 - INFO-24: Security Scope Union & Controller-Free Worker Wiring
 - ReconciliationModule
-- backend/package.json
-- database.service.ts
+- change-management-worker.service.ts
+- intake.service.ts
 - change-management-api.ts
-- DuckDbModule
-- RedisModule
-- S3Module
+- reconciliation.service.ts
+- DuckDbHttpfsService
+- ReconciliationClassification
 - docker-socket-proxy
-- ts-jest@^29.2.5
+- dev.mjs
 - schemas/page.tsx
 - HttpExceptionFilter
 - transform.interceptor.ts
-- @types/node@^22.14.0
+- iam.facade.ts
 - CorrelationIdMiddleware
 - DatabaseModule
+- PipelineWorkerService
 - QueueProducerModule
 - INFO-27: Additive `@dmgw/shared` Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`)
-- seed.ts
-- drizzle-kit
-- ioredis
+- e2e/package.json
+- ExportController
+- UsersController
+- EntityStatus
+- worker.fixture.ts
+- S3Service
+- dataset.dto.ts
+- PipelineService
+- PipelineGraphService
+- INFO-31: Additive Shared Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`)
+- AuthService
+- loadRowsIntoValidationTable
+- PipelineGraphPage
+- ChangeRequestSourceType
+- .lookupBaseRecordsByBusinessKeys
+- .listDataSources
+- IntakeModule
+- IdempotencyModule
+- CONFLICT-29: Pipeline DAG `PUT /graph` & `PATCH /layout` Payload Contract, Edge Rules & `EXECUTE` Preconditions
+- DatasetSchemaVersionSummaryDto
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppError` - 172 edges
-2. `TransactionContext` - 126 edges
-3. `RequirePermission()` - 124 edges
-4. `@nestjs/common` - 114 edges
-5. `RequestWithContext` - 95 edges
-6. `DatabaseService` - 94 edges
-7. `DatasetFacade` - 78 edges
-8. `AppShell()` - 67 edges
-9. `getEnv()` - 65 edges
-10. `useAuth()` - 63 edges
+1. `AppError` - 177 edges
+2. `TransactionContext` - 134 edges
+3. `RequirePermission()` - 129 edges
+4. `@nestjs/common` - 121 edges
+5. `DatabaseService` - 104 edges
+6. `RequestWithContext` - 98 edges
+7. `DatasetFacade` - 88 edges
+8. `AppShell()` - 70 edges
+9. `getEnv()` - 68 edges
+10. `WorkspaceFacade` - 65 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `CONFLICT-31: Execution History Flat List & Lazy Lineage Endpoints / Direction Support (`API Spec §3.5/4.5` vs Phase 7 Brief)` --references--> `ConfigFacade`  [INFERRED]
-  docs/governance/conflicts/CONFLICTS_v1.7_phase7.md → apps/backend/src/modules/config/facades/config.facade.ts
 - `3. Phase 5 Exit Criteria Verification (All 6 Gates + Hygiene Passed — Exit Code 0)` --references--> `WorkerAppModule`  [INFERRED]
   docs/governance/PHASE_5_HANDOFF.md → apps/backend/src/worker.module.ts
-- `3. Phase 6 Exit Criteria Verification (All Gates + Hygiene Passed — Exit Code 0)` --references--> `WorkerAppModule`  [INFERRED]
-  docs/governance/PHASE_6_HANDOFF.md → apps/backend/src/worker.module.ts
-- `Versioning REST API (`modules/versioning` — 4 Immutable Read-Only Endpoints per API Spec §3.3)` --references--> `DuckDbHttpfsService`  [INFERRED]
-  docs/governance/PHASE_5_HANDOFF.md → apps/backend/src/core/infrastructure/duckdb/duckdb.module.ts
+- `3. Phase 7 Exit Criteria Verification (All Gates + Hygiene Passed — Exit Code 0)` --references--> `WorkerAppModule`  [INFERRED]
+  docs/governance/PHASE_7_HANDOFF.md → apps/backend/src/worker.module.ts
+- `CONFLICT-31: Execution History Flat List & Lazy Lineage Endpoints / Direction Support (`API Spec §3.5/4.5` vs Phase 7 Brief)` --references--> `ConfigFacade`  [INFERRED]
+  docs/governance/conflicts/CONFLICTS_v1.7_phase7.md → apps/backend/src/modules/config/facades/config.facade.ts
 - `CONFLICT-26: Windows Native Worker <-> Docker Desktop (`docker-socket-proxy`) Bind Mount Path Architecture` --references--> `toDockerBindPath()`  [INFERRED]
   docs/governance/conflicts/CONFLICTS_v1.6_phase6.md → apps/backend/src/core/infrastructure/sandbox/sandbox-path.helper.ts
+- `Additive Protected Core & Facade Amendments (`INFO-19` .. `INFO-21`)` --references--> `ResourceScopeType`  [INFERRED]
+  docs/governance/conflicts/CONFLICTS_v1.5_phase5.md → apps/backend/src/core/security/security.decorators.ts
 
 ## Import Cycles
-- 2-file cycle: `apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts`
-- 2-file cycle: `apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts`
+- 2-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 2-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 2-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/reconciliation/reconciliation.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
-- 2-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 2-file cycle: `apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts`
 - 2-file cycle: `apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts`
-- 2-file cycle: `apps/backend/src/modules/iam/iam.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/iam/iam.module.ts`
+- 2-file cycle: `apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts`
+- 2-file cycle: `apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts`
 - 2-file cycle: `apps/backend/src/core/infrastructure/s3/artifact-cleanup.service.ts -> apps/backend/src/core/infrastructure/s3/s3.module.ts -> apps/backend/src/core/infrastructure/s3/artifact-cleanup.service.ts`
+- 2-file cycle: `apps/backend/src/modules/iam/iam.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/iam/iam.module.ts`
 - 2-file cycle: `apps/web/src/providers/app-providers.tsx -> apps/web/src/providers/workspace-context.tsx -> apps/web/src/providers/app-providers.tsx`
-- 3-file cycle: `apps/backend/src/modules/audit/audit.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/audit/audit.module.ts`
 - 3-file cycle: `apps/backend/src/modules/audit/audit.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/audit/audit.module.ts`
+- 3-file cycle: `apps/backend/src/modules/audit/audit.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/audit/audit.module.ts`
 - 3-file cycle: `apps/backend/src/modules/iam/iam.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/iam/iam.module.ts`
-- 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/reconciliation/reconciliation.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/reconciliation/reconciliation.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
+- 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/reconciliation/reconciliation.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/intake/intake.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
+- 3-file cycle: `apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts`
 - 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 3-file cycle: `apps/backend/src/modules/change-management/change-management.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/change-management/change-management.module.ts`
 - 3-file cycle: `apps/backend/src/modules/config/config.module.ts -> apps/backend/src/modules/workspace/workspace.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/config/config.module.ts`
-- 3-file cycle: `apps/backend/src/modules/dataset/dataset.module.ts -> apps/backend/src/modules/versioning/versioning.module.ts -> apps/backend/src/modules/pipeline/pipeline.module.ts -> apps/backend/src/modules/dataset/dataset.module.ts`
 
 ## Hyperedges (group relationships)
 - **Atomic Approve CR/CS Two-Phase Async Commit & Recovery Protocol** — docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_two_phase_async_commit, docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_dataset_row_level_lock, docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_duckdb_ephemeral_worker, docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_idempotency_key_architecture, docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_retry_policy_and_lease_extension, docs_baseline_dmgw_high_level_architecture_design_hld_v1_0_three_tier_garbage_collection [EXTRACTED 1.00]
@@ -187,19 +204,19 @@
 - **Versioned Conflict Escalation & Read-Only SSOT Governance Loop** — docs_governance_architecture_rules_versioned_conflict_escalation_rule, docs_governance_conflicts_mandatory_governance_protocol, docs_governance_conflicts_conflicts_v1_0_phase0_archive, docs_governance_conflicts_conflicts_v1_1_phase1_archive, docs_governance_conflicts_conflicts_v1_2_phase2_archive, docs_governance_conflicts_conflicts_v1_3_phase3_archive, docs_governance_conflicts_conflicts_v1_4_phase4_archive [EXTRACTED 1.00]
 - **Two-Phase Async Commit & Crash-Recovery Safety Mesh** — docs_governance_architecture_rules_dataset_row_level_locking, docs_governance_architecture_rules_sm_3c_dataset_version_guard, docs_governance_phase_4_handoff_two_phase_async_commit_worker, docs_governance_phase_4_handoff_zombie_lock_rescue_service, docs_governance_conflicts_conflicts_v1_4_phase4_info_16_artifact_cleanup_service, docs_governance_conflicts_conflicts_v1_4_phase4_conflict_19_native_typed_parquet_and_unified_query [INFERRED 0.95]
 
-## Communities (113 total, 18 thin omitted)
+## Communities (131 total, 26 thin omitted)
 
-### Community 0 - "src/index.ts"
-Cohesion: 0.14
-Nodes (22): AdminSystemConfigPage(), formatVal(), parseTypedVal(), AdminRuntimeImagesPage(), AdminUsersPage(), OrganizationDashboardPage(), SOURCE_TYPE_PRESETS, DOMAIN_TYPE_PRESETS (+14 more)
+### Community 0 - "AppShell"
+Cohesion: 0.11
+Nodes (35): AdminSystemConfigPage(), formatVal(), parseTypedVal(), AdminRuntimeImagesPage(), AdminUsersPage(), OrganizationDashboardPage(), ProjectsListPage(), ProjectDataSourcesPage() (+27 more)
 
 ### Community 1 - "Governance Rules & Conflicts"
 Cohesion: 0.05
-Nodes (30): DMGW Architecture Rules & Swarm Governance, Baseline Conflicts Archive v1.0 (Phase 0), Baseline Conflicts Archive v1.1 (Phase 1), Baseline Conflicts Archive v1.2 (Phase 2), Baseline Conflicts Archive v1.3 (Phase 3), Baseline Conflicts Archive v1.4 (Phase 4), Baseline Conflicts & Human-in-the-Loop Escalation Log (Master Index), Baseline 53-Table PostgreSQL & Drizzle Schema (+22 more)
+Nodes (33): DMGW Architecture Rules & Swarm Governance, Baseline Conflicts Archive v1.0 (Phase 0), Baseline Conflicts Archive v1.1 (Phase 1), Baseline Conflicts Archive v1.2 (Phase 2), Baseline Conflicts Archive v1.3 (Phase 3), Baseline Conflicts Archive v1.4 (Phase 4), Additive Protected Core & Facade Amendments Requiring Approval (`INFO-30` .. `INFO-33`), INFO-33: Additive Cross-Module Facade Methods (Strict Service Facade Compliance) (+25 more)
 
 ### Community 2 - "DatabaseService"
-Cohesion: 0.05
-Nodes (22): DatabaseService, auditEvents, QueueProducerService, ArtifactCleanupService, auditEventIdParamSchema, AuditQueryDto, auditQuerySchema, isoDatetimeSchema (+14 more)
+Cohesion: 0.06
+Nodes (33): DATABASE_URL_OVERRIDE, DatabaseService, DbExecutor, DrizzleDb, TransactionClient, auditEvents, projectConfigs, runtimeImages (+25 more)
 
 ### Community 3 - "Architecture & SRS Baseline"
 Cohesion: 0.08
@@ -207,15 +224,15 @@ Nodes (39): core/infrastructure Shared Platform Layer, DMGW Dev Infrastructure &
 
 ### Community 4 - "HTTP Pipeline & Idempotency"
 Cohesion: 0.09
-Nodes (35): AuthenticatedActor, ZodValidationPipe, Idempotent(), RequireDomainPolicy(), approveActionBodySchema, rejectReasonBodySchema, createRuntimeImageSchema, patchProjectConfigSchema (+27 more)
+Nodes (48): AuthenticatedActor, RequestWithContext, ZodValidationPipe, BeginIdempotencyResult, hashRequestPayload(), Idempotent(), IDEMPOTENT_META_KEY, IdempotentOptions (+40 more)
 
 ### Community 5 - "TransactionContext"
 Cohesion: 0.06
-Nodes (7): TransactionContext, reconciliationConflicts, reconciliations, PipelineFacade, ReconciliationFacade, 5. Readiness & Boundaries for Phase 6 (Transformation Foundation), ImportChangeRequestSummaryDto
+Nodes (9): TransactionContext, DatasetFacade, PipelineFacade, assertExplicitInputVersionsMatchContract(), Baseline Conflicts & Contract Decisions Requiring Approval, CONFLICT-33: Export Idempotency, Lifecycle/Failure S3 Cleanup Reason, `APPROVER` Download Permission & Audit Actions, CONFLICT-34: 90-Day Retention Cron Scope (`DATA_BATCH` vs `CHANGE_SET` Error Reports, Terminal Runs Guard & Audit Granularity), CONFLICT-35: Preliminary `AC-01` → `AC-26` Audit & 2 Minor Acceptance Test Coverage Gaps (`AC-12` & `AC-22`) (+1 more)
 
 ### Community 6 - "contracts.ts"
-Cohesion: 0.03
-Nodes (78): ApiPaginatedResponse, ARTIFACT_CLEANUP_SWEEP_JOB, AsyncAcceptedPayload, AuditEventListQueryDto, BigIntId, CancelTransformationRunResponseDto, CreateDatasetRequestDto, CreateDatasetSchemaRequestDto (+70 more)
+Cohesion: 0.02
+Nodes (84): ApiPaginatedResponse, ARTIFACT_CLEANUP_SWEEP_JOB, AsyncAcceptedPayload, AuditEventListQueryDto, BigIntId, CancelTransformationRunResponseDto, CR_APPLY_JOB, CreateDatasetRequestDto (+76 more)
 
 ### Community 7 - "API, DB & State Specs"
 Cohesion: 0.09
@@ -223,87 +240,83 @@ Nodes (30): API Group 1: Authentication & Permission Catalog (6 Endpoints), API 
 
 ### Community 8 - "api-client.ts"
 Cohesion: 0.08
-Nodes (38): metadata, RootLayout(), LoginPage(), ApiClientError, apiRequest(), ApiRequestOptions, apiRequestWithMeta(), dmgwApi (+30 more)
+Nodes (37): metadata, RootLayout(), LoginPage(), ApiClientError, apiRequest(), ApiRequestOptions, apiRequestWithMeta(), dmgwApi (+29 more)
 
 ### Community 9 - "DatasetVersionStatus"
-Cohesion: 0.20
-Nodes (12): DatasetVersionChangesDto, DatasetVersionDetailDto, DatasetVersionDto, DatasetVersionProvenanceDto, DatasetVersionSummaryDto, ExecutionInputDto, ExecutionOutputDto, LineageNodeDto (+4 more)
+Cohesion: 0.22
+Nodes (10): DatasetVersionChangesDto, DatasetVersionProvenanceDto, DatasetVersionSummaryDto, ExecutionInputDto, ExecutionOutputDto, LineageNodeDto, LineageSourceProvenanceDto, TransformationDraftInputDto (+2 more)
 
 ### Community 10 - "Environment Config & Migrations"
-Cohesion: 0.10
-Nodes (29): AppModule, AppEnv, booleanFromEnv, envSchema, getEnv(), loadEnv(), runMigrations(), seedDatabase() (+21 more)
+Cohesion: 0.13
+Nodes (29): AppEnv, booleanFromEnv, envSchema, getEnv(), loadEnv(), runMigrations(), seedDatabase(), SeedOptions (+21 more)
 
-### Community 11 - "dev.mjs"
-Cohesion: 0.05
-Nodes (44): BOOTSTRAP_ADMIN_CREDENTIALS, loginAsBootstrapAdmin(), loginViaUi(), redisGet(), startWorkerProcess(), waitForRedisHeartbeat(), devDependencies, @dmgw/shared@workspace:* (+36 more)
+### Community 11 - "ref_node_crypto"
+Cohesion: 0.19
+Nodes (6): BOOTSTRAP_ADMIN_CREDENTIALS, loginAsBootstrapAdmin(), loginViaUi(), apiJson(), createDatasetWithActiveSchema(), @playwright/test
 
 ### Community 12 - "Root Workspace Tooling Manifest"
 Cohesion: 0.05
 Nodes (45): devDependencies, cross-env@^7.0.3, eslint@^9.24.0, eslint-config-prettier@^10.1.2, @eslint/js@^9.24.0, globals@^16.0.0, prettier@^3.5.3, rimraf@^6.0.1 (+37 more)
 
-### Community 13 - "drizzle-orm"
-Cohesion: 0.06
-Nodes (46): bigintId, bigintIdentityPk, datasets, datasetSchemaVersions, dataSources, permissions, refreshTokens, rolePermissions (+38 more)
+### Community 13 - "dataset.facade.ts"
+Cohesion: 0.19
+Nodes (18): bigintId, bigintIdentityPk, datasets, datasetSchemaVersions, dataSources, schemaVersionValidationRules, validationRules, validationRuleVersions (+10 more)
 
 ### Community 14 - "Web App Package Manifest"
 Cohesion: 0.06
 Nodes (40): dependencies, @dmgw/shared@workspace:*, next@^15.3.2, react@^19.1.0, react-dom@^19.1.0, @tanstack/react-query@^5.74.0, zod@^3.24.2, devDependencies (+32 more)
 
-### Community 15 - "DatasetsService"
-Cohesion: 0.17
-Nodes (3): DatasetsService, VersioningService, DatasetDto
+### Community 15 - ".getUsersByIds"
+Cohesion: 0.13
+Nodes (5): TransformationDraftService, ExportService, VersioningService, DatasetVersionDetailDto, DatasetVersionDto
 
 ### Community 16 - "worker.module.ts"
-Cohesion: 0.06
-Nodes (18): JsonLoggerService, DuckDbEphemeralFactory, buildBullMqConnectionOptions(), bootstrap(), bootstrap(), IntakeWorkerService, SandboxReaperService, ReconciliationWorkerService (+10 more)
+Cohesion: 0.05
+Nodes (30): ioredis@^5.6.1, DuckDbModule, buildBullMqConnectionOptions(), RedisModule, S3Module, toDockerBindPath(), ZombieLockRescueService, SandboxReaperService (+22 more)
 
 ### Community 17 - "Datasets REST Controller"
 Cohesion: 0.12
 Nodes (4): DatasetsController, createDatasetSchema, listDatasetsQuerySchema, updateDatasetSchema
 
-### Community 18 - "AppError"
-Cohesion: 0.08
-Nodes (12): AppError, PipelineGraphService, PipelineService, assertDependencyManifestAllowed(), assertExplicitInputVersionsMatchContract(), assertValidContracts(), TransformationRunService, AddMemberRequestDto (+4 more)
+### Community 18 - ".getUserById"
+Cohesion: 0.16
+Nodes (8): UsersService, AddMemberRequestDto, CreateUserRequestDto, OrganizationMemberDto, ProjectMemberDto, UpdateMemberRequestDto, UserSummaryDto, MemberStatus
 
 ### Community 19 - "Change Requests REST Controller"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (12): ChangeRequestsController, addChangeRequestItemsBodySchema, addChangeSetMembersBodySchema, bigintId, createChangeRequestBodySchema, createChangeSetBodySchema, decideDeleteCandidatesBodySchema, listChangeRequestsQuerySchema (+4 more)
 
-### Community 21 - ".executeApply"
+### Community 20 - "ConfigController"
 Cohesion: 0.11
-Nodes (11): escapeSqlLiteral(), ChangeManagementWorkerService, parseJsonValue(), summarizeValidationFindings(), buildExitCodeErrorSummary(), PipelineWorkerService, toPositiveNumber(), truncate() (+3 more)
+Nodes (6): ConfigController, ConfigService, CreateRuntimeImageRequestDto, EffectiveProjectConfigDto, RuntimeImageDto, SystemConfigDto
+
+### Community 21 - ".executeApply"
+Cohesion: 0.18
+Nodes (3): escapeSqlLiteral(), ChangeManagementWorkerService, summarizeValidationFindings()
 
 ### Community 22 - "change-merge-engine.ts"
-Cohesion: 0.12
-Nodes (32): canonicalizeJson(), hashRequestPayload(), buildNormalizedFullRecord(), compareCrOrder(), CrRecordMutation, extractImportCrMutations(), extractManualCrMutations(), loadRowsIntoValidationTable() (+24 more)
+Cohesion: 0.15
+Nodes (20): canonicalizeJson(), buildNormalizedFullRecord(), compareCrOrder(), CrRecordMutation, extractImportCrMutations(), extractManualCrMutations(), ManualCrItemPatch, matchesExistingProposedField() (+12 more)
 
 ### Community 23 - "Data Intake REST Controller"
-Cohesion: 0.09
-Nodes (8): IntakeController, bigintId, dataBatchStatusEnum, importModeEnum, listImportsQuerySchema, scalarValue, sourceScopeSchema, uploadImportBodySchema
+Cohesion: 0.13
+Nodes (3): RequirePermission(), IntakeController, listImportsQuerySchema
 
 ### Community 24 - "execution-lineage.service.ts"
-Cohesion: 0.07
-Nodes (11): executions, ExecutionLineageController, ExpandLineageBodyInput, ListExecutionsQueryInput, ListTransformerExecutionsQueryInput, assertLineageExpandGuards(), decodeLineageCursor(), encodeLineageCursor() (+3 more)
-
-### Community 25 - "Change Sets REST Controller"
-Cohesion: 0.19
-Nodes (3): RequestWithContext, ChangeSetsController, listChangeSetsQuerySchema
+Cohesion: 0.09
+Nodes (9): ExecutionLineageController, ListExecutionsQueryInput, ListTransformerExecutionsQueryInput, assertLineageExpandGuards(), decodeLineageCursor(), encodeLineageCursor(), ExecutionLineageService, isVersionDeduplicated() (+1 more)
 
 ### Community 26 - "app.module.ts"
-Cohesion: 0.25
-Nodes (12): IDEMPOTENCY_TTL_RESOLVER, AuditModule, ChangeManagementModule, ConfigModule, DatasetModule, IamModule, IntakeModule, PipelineModule (+4 more)
+Cohesion: 0.28
+Nodes (10): IDEMPOTENCY_TTL_RESOLVER, AuditModule, ChangeManagementModule, ConfigModule, DatasetModule, IamModule, PipelineModule, VersioningModule (+2 more)
 
 ### Community 27 - "ChangeRequestService"
-Cohesion: 0.12
-Nodes (16): changeRequests, ChangeRequestService, escapeLikePattern(), formatSqlTypedLiteral(), isPlainObject(), itemCompositeKey(), parseJsonSafe(), quoteSqlIdent() (+8 more)
+Cohesion: 0.20
+Nodes (6): reconciliations, ChangeRequestService, itemCompositeKey(), ChangeRequestDto, ManualChangeRequestItemDto, UpsertManualCrItemDto
 
 ### Community 28 - "WorkspaceService"
-Cohesion: 0.12
-Nodes (7): WorkspaceService, WorkspaceContextValue, AuditEventDto, CreateOrganizationRequestDto, CreateProjectRequestDto, OrganizationDto, ProjectDto
-
-### Community 29 - "Change Set Service & Locks"
-Cohesion: 0.22
-Nodes (5): RawCsProvenance, ChangeSetService, ChangeSetDto, DatasetVersionChangeSetProvenanceDto, ChangeSetStatus
+Cohesion: 0.11
+Nodes (7): AuditController, WorkspaceService, WorkspaceContextValue, AuditEventDto, CreateOrganizationRequestDto, OrganizationDto, ProjectDto
 
 ### Community 30 - "environment"
 Cohesion: 0.08
@@ -314,44 +327,36 @@ Cohesion: 0.15
 Nodes (6): ReconciliationController, bigintId, listConflictsQuerySchema, listReconciliationsQuerySchema, queryReconciliationItemsBodySchema, resolveConflictsBodySchema
 
 ### Community 33 - ".recordEvent"
-Cohesion: 0.11
-Nodes (7): SchemasService, AuthService, hashToken(), parseExpiresInSeconds(), DatasetSchemaVersionDto, ValidationRuleDto, ValidationRuleVersionDto
+Cohesion: 0.12
+Nodes (7): AppError, DatasetsService, SchemasService, isContainerExpired(), DatasetDto, ValidationRuleDto, ValidationRuleVersionDto
 
 ### Community 34 - "Shared Package Manifest"
 Cohesion: 0.10
 Nodes (23): devDependencies, jest@^29.7.0, rimraf@^6.0.1, ts-jest@^29.2.5, @types/jest@^29.5.14, typescript@^5.8.2, exports, jest (+15 more)
 
-### Community 35 - "backend/package.json"
+### Community 35 - "export.service.ts"
 Cohesion: 0.11
-Nodes (19): devDependencies, jest@^29.7.0, @nestjs/testing@^12.0.0, rimraf@^6.0.1, supertest@^7.1.0, tsx@^4.19.3, @types/jest@^29.5.14, @types/multer@^2.3.0 (+11 more)
-
-### Community 36 - "IntakeFacade"
-Cohesion: 0.14
-Nodes (4): IntakeService, DataBatchDto, DataBatchProfileDto, ValidationRunDto
+Nodes (22): deliveries, deliveryArtifacts, CreateExportBodyInput, createExportBodySchema, ListExportsQueryInput, listExportsQuerySchema, buildSafeExportFileName(), DeliveryFileMetadata (+14 more)
 
 ### Community 37 - "domain-policy.guard.ts"
-Cohesion: 0.20
-Nodes (8): AntiSelfApprovalPolicy, DomainPolicy, DomainPolicyContext, DomainPolicyGuard, DraftPublishPolicy, DomainPolicyName, DomainPolicyRequirement, REQUIRE_DOMAIN_POLICY_KEY
+Cohesion: 0.12
+Nodes (11): AntiSelfApprovalPolicy, DomainPolicy, DomainPolicyGuard, DraftPublishPolicy, JwtAuthGuard, DomainPolicyName, SecurityModule, 1. Executive Summary (+3 more)
 
 ### Community 38 - "Schemas & Validation Controller"
-Cohesion: 0.11
-Nodes (15): SchemasController, bigintId, codeString, createDatasetSchemaSchema, createValidationRuleSchema, createValidationRuleVersionSchema, dataSourceStatusEnum, entityStatusEnum (+7 more)
+Cohesion: 0.19
+Nodes (3): SchemasController, updateDatasetSchemaSchema, updateValidationRuleSchema
 
 ### Community 39 - "pipeline.dto.ts"
-Cohesion: 0.14
-Nodes (4): TransformationRunController, ExecTestTransformationBodyInput, GetTransformationRunLogsQueryInput, ListTransformationRunsQueryInput
-
-### Community 40 - "contracts.spec.ts"
-Cohesion: 0.05
-Nodes (3): DraftOutputRowsPageResponse, idempotencyHeader(), UpdatePipelineLayoutResponseDto
+Cohesion: 0.13
+Nodes (4): TransformationRunController, GetTransformationRunLogsQueryInput, ListTransformationRunsQueryInput, TransformationRunService
 
 ### Community 42 - "transformation-run.service.ts"
-Cohesion: 0.06
-Nodes (24): executionInputs, executionOutputs, pipelineNodes, pipelines, pipelineVersionEdges, pipelineVersionNodes, pipelineVersions, transformationDraftInputs (+16 more)
+Cohesion: 0.09
+Nodes (26): executionInputs, executionOutputs, executions, pipelineNodes, pipelines, pipelineVersionEdges, pipelineVersionNodes, pipelineVersions (+18 more)
 
-### Community 43 - "change-request.service.ts"
-Cohesion: 0.07
-Nodes (58): approvals, changeRequestItems, changeSetMembers, changeSets, crDeleteDecisions, UploadStreamResult, OPEN_CR_STATUSES, OPEN_CS_STATUSES (+50 more)
+### Community 43 - "change-requests-apply.int-spec.ts"
+Cohesion: 0.09
+Nodes (21): AppModule, EphemeralDuckDbContext, UploadStreamResult, PreparedManualItem, IntakeWorkerService, ReconciliationWorkerService, TestUser, BaseRow (+13 more)
 
 ### Community 44 - "Auth REST Controller"
 Cohesion: 0.11
@@ -359,43 +364,39 @@ Nodes (4): HealthController, Public(), AuthController, HealthResponseDto
 
 ### Community 46 - "[nodeId]/page.tsx"
 Cohesion: 0.15
-Nodes (9): DatasetVersionsPage(), formatDateTime(), InputRow, isNonTerminalRunStatus(), NON_TERMINAL_RUN_STATUSES, OutputRow, runStatusBadgeClass(), TransformationWorkbenchPage() (+1 more)
+Nodes (12): DatasetExportsContent(), DatasetExportsPage(), deliveryStatusBadgeClass(), formatDateTime(), formatFileSize(), InputRow, isNonTerminalRunStatus(), NON_TERMINAL_RUN_STATUSES (+4 more)
 
 ### Community 47 - "Data Sources REST Controller"
-Cohesion: 0.12
-Nodes (4): DataSourcesController, createDataSourceSchema, listDataSourcesQuerySchema, updateDataSourceSchema
-
-### Community 48 - ".publishDraft"
 Cohesion: 0.15
-Nodes (5): TransformationDraftController, PublishDraftBodyInput, QueryDraftOutputRowsBodyInput, RejectDraftBodyInput, TransformationDraftService
+Nodes (3): DataSourcesController, createDataSourceSchema, updateDataSourceSchema
 
 ### Community 49 - "runner.py"
 Cohesion: 0.14
 Nodes (8): build_safe_builtins(), restricted_import(), safe_getattr(), check_ast(), flush_and_exit(), ImportGuardError, main(), OutputContractError
 
 ### Community 50 - "enums.ts"
-Cohesion: 0.07
-Nodes (28): DatasetSchemaVersionSummaryDto, DataSourceDto, PipelineGraphEdgeDto, PipelineGraphNodeDto, SavePipelineGraphEdgeInputDto, SavePipelineGraphNodeInputDto, TransformationRunDto, TransformationRunLogEntryDto (+20 more)
+Cohesion: 0.09
+Nodes (23): ChangeSetMemberDto, PipelineGraphEdgeDto, SavePipelineGraphEdgeInputDto, TransformationRunDto, TransformationRunLogEntryDto, TransformationRunLogsResponseDto, ValidationRunDto, ArtifactCleanupReason (+15 more)
 
 ### Community 51 - "backend/package.json"
-Cohesion: 0.09
-Nodes (22): dependencies, @aws-sdk/client-s3@^3.900.0, bcryptjs@^3.0.2, bullmq@^5.50.0, cookie-parser@^1.4.7, drizzle-orm@^0.45.0, @duckdb/node-api@1.4.5-r.1, exceljs@^4.4.0 (+14 more)
+Cohesion: 0.04
+Nodes (64): dependencies, @aws-sdk/client-s3@^3.900.0, bcryptjs@^3.0.2, bullmq@^5.50.0, @dmgw/shared@workspace:*, dotenv@^16.4.7, drizzle-orm@^0.45.0, @duckdb/node-api@1.4.5-r.1 (+56 more)
 
 ### Community 52 - "pipeline-dag-lineage.int-spec.ts"
-Cohesion: 0.07
-Nodes (7): DuckDbHttpfsService, RedisService, S3Service, BROKEN_NULL_AMOUNT_CODE, TestUser, VALID_FAN_OUT_CODE, CONFLICT-30: `EXEC_TEST` Redis Preview Contract (`API-4C`), `EXECUTE` Output Validation & Canonical Parquet Materialization
+Cohesion: 0.08
+Nodes (12): cookie-parser@^1.4.7, QueueProducerService, TestUser, BROKEN_NULL_AMOUNT_CODE, TestUser, VALID_FAN_OUT_CODE, daysAgo(), seedProjectFixture() (+4 more)
 
 ### Community 53 - "Backend NPM Scripts"
 Cohesion: 0.15
 Nodes (13): scripts, build, clean, db:migrate, db:seed, dev:api, dev:worker, lint (+5 more)
 
 ### Community 54 - "pipeline-output-materializer.helper.ts"
-Cohesion: 0.24
+Cohesion: 0.19
 Nodes (10): buildVarcharCastExpr(), computeFileSha256(), extractExecTestPreview(), loadParquetIntoRawBatchTable(), materializeCanonicalParquet(), normalizeJsonValue(), quoteIdent(), quoteLiteral() (+2 more)
 
 ### Community 55 - "intake-validator.ts"
-Cohesion: 0.15
-Nodes (26): dataBatchProfiles, EphemeralDuckDbContext, cellValueToString(), convertXlsxToNormalizedCsv(), CorruptFileError, csvEscape(), loadBatchFileIntoDuckDb(), prepareCsvFile() (+18 more)
+Cohesion: 0.17
+Nodes (22): MergeChangesResult, cellValueToString(), convertXlsxToNormalizedCsv(), CorruptFileError, csvEscape(), loadBatchFileIntoDuckDb(), prepareCsvFile(), quoteIdent() (+14 more)
 
 ### Community 56 - "ValidationSeverity"
 Cohesion: 0.29
@@ -421,25 +422,25 @@ Nodes (7): exclude, extends, include, exclude, extends, include, $schema
 Cohesion: 0.20
 Nodes (10): compilerOptions, allowJs, incremental, jsx, lib, module, moduleResolution, noEmit (+2 more)
 
-### Community 62 - "AppShell"
-Cohesion: 0.11
-Nodes (35): ProjectsListPage(), ProjectAuditPage(), ProjectDataSourcesPage(), CHANGE_TYPE_FILTERS, ChangeRequestDetailPage(), coerceFieldValue(), crStatusBadgeClass(), formatValue() (+27 more)
+### Community 62 - "app-shell.tsx"
+Cohesion: 0.13
+Nodes (29): nextConfig, SOURCE_TYPE_PRESETS, CHANGE_TYPE_FILTERS, ChangeRequestDetailPage(), coerceFieldValue(), crStatusBadgeClass(), formatValue(), ChangeRequestsListPage() (+21 more)
 
-### Community 63 - "Batch Detail UI Page"
-Cohesion: 0.36
-Nodes (8): batchBadgeClass(), BatchDetailPage(), formatBytes(), formatSourceScope(), NON_TERMINAL_STATUSES, RECONCILIATION_IN_FLIGHT, reconciliationBadgeClass(), runBadgeClass()
+### Community 63 - "[batchId]/page.tsx"
+Cohesion: 0.15
+Nodes (17): batchBadgeClass(), BatchDetailPage(), formatBytes(), formatSourceScope(), NON_TERMINAL_STATUSES, RECONCILIATION_IN_FLIGHT, reconciliationBadgeClass(), runBadgeClass() (+9 more)
 
-### Community 64 - "ReconciliationService"
-Cohesion: 0.17
-Nodes (8): escapeLikePattern(), parseJsonSafe(), quoteSqlLiteral(), ReconciliationService, ConflictCardProps, QueryReconciliationItemsRequestDto, ReconciliationConflictDto, ReconciliationDto
+### Community 64 - "ReconciliationFacade"
+Cohesion: 0.12
+Nodes (4): reconciliationConflicts, ReconciliationFacade, ReconciliationService, ImportChangeRequestSummaryDto
 
 ### Community 65 - "Backend TS Decorator Options"
 Cohesion: 0.25
 Nodes (8): compilerOptions, declaration, emitDecoratorMetadata, experimentalDecorators, module, moduleResolution, outDir, sourceMap
 
-### Community 66 - "[reconciliationId]/page.tsx"
-Cohesion: 0.39
-Nodes (7): CLASSIFICATION_OPTIONS, classificationBadgeClass(), formatSourceScope(), formatValue(), IN_FLIGHT_STATUSES, ReconciliationResultPage(), statusBadgeClass()
+### Community 66 - "conflicts/page.tsx"
+Cohesion: 0.18
+Nodes (16): ConflictCard(), applyQuickPick(), ConflictCardProps, formatBusinessKey(), formatDisplayValue(), formatInputValue(), CLASSIFICATION_OPTIONS, classificationBadgeClass() (+8 more)
 
 ### Community 67 - "MinIO Init Compose Service"
 Cohesion: 0.25
@@ -454,12 +455,12 @@ Cohesion: 0.25
 Nodes (8): compilerOptions, declaration, declarationMap, module, moduleResolution, outDir, rootDir, sourceMap
 
 ### Community 70 - "permission.guard.ts"
-Cohesion: 0.10
-Nodes (9): PermissionGuard, ResolvedResourceScope, ResourceScopeRegistry, ResourceScopeResolverFn, PermissionRequirement, REQUIRE_PERMISSION_KEY, ResourceScopeType, SecurityModule (+1 more)
+Cohesion: 0.11
+Nodes (9): PermissionGuard, ResolvedResourceScope, ResourceScopeRegistry, ResourceScopeResolverFn, PermissionRequirement, REQUIRE_PERMISSION_KEY, ResourceScopeType, INFO-26: Additive `ResourceScopeType` Union Values (`apps/backend/src/core/security/security.decorators.ts`) (+1 more)
 
 ### Community 71 - "next"
-Cohesion: 0.20
-Nodes (11): nextConfig, ExecutionsListContent(), formatDateTime(), ProjectExecutionsPage(), formatCellValue(), formatDateTime(), parseChangedTargetsFromError(), parseValidationSummary() (+3 more)
+Cohesion: 0.29
+Nodes (6): formatCellValue(), formatDateTime(), parseChangedTargetsFromError(), parseValidationSummary(), TransformationDraftReviewPage(), pipelineApi
 
 ### Community 72 - "MinIO Compose Service"
 Cohesion: 0.18
@@ -478,12 +479,12 @@ Cohesion: 0.29
 Nodes (6): compilerOptions, module, moduleResolution, noEmit, extends, include
 
 ### Community 76 - "versioning-query.helper.ts"
-Cohesion: 0.17
-Nodes (20): buildFilterPredicate(), buildParquetSourceSql(), BuildVersionRowsQueryParams, buildVersionRowsQuerySql(), BuiltVersionRowsSql, escapeLikePattern(), formatTypedSqlLiteral(), isValidCalendarDate() (+12 more)
+Cohesion: 0.21
+Nodes (17): buildFilterPredicate(), buildParquetSourceSql(), BuildVersionRowsQueryParams, buildVersionRowsQuerySql(), BuiltVersionRowsSql, escapeLikePattern(), formatTypedSqlLiteral(), isValidCalendarDate() (+9 more)
 
-### Community 78 - "Conflict Resolution Card UI"
-Cohesion: 0.46
-Nodes (6): ConflictCard(), applyQuickPick(), formatBusinessKey(), formatDisplayValue(), formatInputValue(), ReconciliationConflictsPage()
+### Community 78 - "VersioningFacade"
+Cohesion: 0.09
+Nodes (6): ChangeManagementFacade, ConfigFacade, IamFacade, VersioningFacade, CONFLICT-24: Phase 6 vs Phase 7 Boundary — Mandatory DB FKs (`pipelines` / `pipeline_nodes`) & Phase 6 Run Trigger Contract, Pipeline & Transformation REST API (`modules/pipeline` — 14 Endpoints per `CONFLICT-24` Option A)
 
 ### Community 79 - "postgres"
 Cohesion: 0.17
@@ -493,101 +494,157 @@ Nodes (11): container_name, image, ports, restart, volumes, services, postgres, 
 Cohesion: 0.53
 Nodes (6): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, TZ, environment, environment
 
-### Community 81 - "sandbox-reaper.service.spec.ts"
-Cohesion: 0.09
-Nodes (13): resetEnvCache(), DemuxedDockerLogEntry, resolveSandboxWorkRoot(), toDockerBindPath(), MockRunRow, WorkerTempSweeperService, 1. Phase 6 Deliverables Tree (Added & Updated Files), 2. Backend API, Sandbox Isolation & Worker Summary (+5 more)
+### Community 81 - "pipeline-api.ts"
+Cohesion: 0.06
+Nodes (3): DraftOutputRowsPageResponse, idempotencyHeader(), UpdatePipelineLayoutResponseDto
 
 ### Community 82 - "PNPM Workspace Config"
 Cohesion: 0.33
 Nodes (5): allowBuilds, esbuild, msgpackr-extract, @scarf/scarf, packages
 
-### Community 83 - "Additive Protected Core & Facade Amendments (`INFO-19` .. `INFO-21`)"
-Cohesion: 0.09
-Nodes (17): IdempotencyModule, AuditController, Additive Protected Core & Facade Amendments (`INFO-19` .. `INFO-21`), Baseline Conflicts & Protected Core Amendments — v1.5 (Phase 5), CONFLICT-21: `GET /api/v1/versions/:versionId/changes` — Metadata & Provenance Summary vs Synchronous Parquet-to-Parquet Diff, CONFLICT-22: Audit Query Parameters, Single-Event Detail Endpoint & Scope-Aware UI Routes, CONFLICT-23: `AC-26` Dynamic `idempotency.ttl_hours` DI Fix & `IDEMPOTENCY_CLEANUP_JOB` Placement (Phase 5 vs Phase 8), Conflicts & Decisions Requiring Human Approval (+9 more)
+### Community 83 - "IdempotencyService"
+Cohesion: 0.10
+Nodes (12): IdempotencyInterceptor, IdempotencyService, Additive Protected Core & Facade Amendments (`INFO-19` .. `INFO-21`), Baseline Conflicts & Protected Core Amendments — v1.5 (Phase 5), CONFLICT-20: Exact Filter / Projection / Sort Contract for `POST /api/v1/versions/:versionId/rows/query` (`API-2B`), CONFLICT-21: `GET /api/v1/versions/:versionId/changes` — Metadata & Provenance Summary vs Synchronous Parquet-to-Parquet Diff, CONFLICT-22: Audit Query Parameters, Single-Event Detail Endpoint & Scope-Aware UI Routes, Conflicts & Decisions Requiring Human Approval (+4 more)
 
 ### Community 84 - "sandbox-reaper.service.ts"
-Cohesion: 0.10
-Nodes (16): DockerCreateContainerPayload, DockerHttpResponse, DockerSandboxRunner, enqueue(), flushLines(), demuxDockerLogStream(), ManagedSandboxContainerInfo, SANDBOX_RUNNER_PORT (+8 more)
-
-### Community 85 - ".createVersion"
-Cohesion: 0.14
-Nodes (3): TransformationController, CreateTransformationVersionBodyInput, ListTransformationVersionsQueryInput
+Cohesion: 0.06
+Nodes (21): resetEnvCache(), DockerCreateContainerPayload, DockerHttpResponse, DockerSandboxRunner, enqueue(), flushLines(), SandboxModule, demuxDockerLogStream() (+13 more)
 
 ### Community 86 - "audit-history-view.tsx"
-Cohesion: 0.19
-Nodes (11): AdminAuditPage(), AuditHistoryInner(), handleApply(), pushFilters(), AuditHistoryView(), AuditHistoryViewProps, FilterState, formatDateTime() (+3 more)
+Cohesion: 0.20
+Nodes (12): AdminAuditPage(), ProjectAuditPage(), AuditHistoryInner(), handleApply(), pushFilters(), AuditHistoryView(), AuditHistoryViewProps, FilterState (+4 more)
 
-### Community 87 - "imports/page.tsx"
-Cohesion: 0.32
-Nodes (7): DatasetImportsPage(), FilterRowDraft, formatBytes(), NON_TERMINAL_STATUSES, ScopeModeOption, statusBadgeClass(), datasetApi
+### Community 87 - "JsonLoggerService"
+Cohesion: 0.09
+Nodes (20): JsonLoggerService, DuckDbEphemeralFactory, ArtifactCleanupService, ExportWorkerService, 1. Baseline Conflicts & Contract Decisions Requiring Approval, 2. Additive Protected Core & Cross-Module Facade Amendments (Traceability Notes), Baseline Conflicts & Technical Amendments — v1.7 (Phase 7: Pipeline DAG, `EXEC_TEST` Preview, Draft/Publish & Lazy Lineage), CONFLICT-28: Canonical Transformation Draft Lifecycle, Physical Schema & Endpoint Paths (Single Current Draft vs Status-Based Drafts) (+12 more)
 
 ### Community 88 - "pipeline.controller.ts"
-Cohesion: 0.09
-Nodes (30): bigintId, expandLineageBodySchema, GetPipelineGraphQueryInput, getPipelineGraphQuerySchema, listExecutionsQuerySchema, ListPipelineVersionsQueryInput, listPipelineVersionsQuerySchema, listTransformerExecutionsQuerySchema (+22 more)
+Cohesion: 0.08
+Nodes (33): bigintId, expandLineageBodySchema, GetPipelineGraphQueryInput, getPipelineGraphQuerySchema, listExecutionsQuerySchema, ListPipelineVersionsQueryInput, listPipelineVersionsQuerySchema, listTransformerExecutionsQuerySchema (+25 more)
 
 ### Community 89 - "[versionId]/page.tsx"
 Cohesion: 0.18
 Nodes (8): coerceScalar(), DatasetVersionDetailPage(), buildDraftFilter(), handleAddFilter(), FILTER_OPS, formatCellValue(), formatDateTime(), summaryNumber()
 
-### Community 90 - "config.service.ts"
-Cohesion: 0.16
-Nodes (12): projectConfigs, runtimeImages, systemConfigs, ConfigService, CreateRuntimeImageRequestDto, EffectiveProjectConfigDto, PatchProjectConfigItemDto, PatchSystemConfigItemDto (+4 more)
+### Community 90 - "change-request.service.ts"
+Cohesion: 0.08
+Nodes (11): approvals, changeRequestItems, changeSetMembers, changeSets, crDeleteDecisions, OPEN_CR_STATUSES, OPEN_CS_STATUSES, DIFF_FILTER_COLUMN_MAP (+3 more)
 
 ### Community 91 - "lineage/[versionId]/page.tsx"
-Cohesion: 0.43
+Cohesion: 0.27
 Nodes (7): DatasetVersionLineagePage(), ExecutionPill(), LineageViewerContent(), handleExpand(), renderNodeBranch(), toggleCollapse(), OriginStopPill()
 
 ### Community 92 - "INFO-24: Security Scope Union & Controller-Free Worker Wiring"
-Cohesion: 0.29
-Nodes (6): SandboxModule, Baseline Conflicts & Protected Core Amendments — v1.6 (Phase 6), INFO-22: Infrastructure & Env Config Additions, INFO-23: Sandbox Infrastructure Implementation & Default Runtime Image Seed, INFO-24: Security Scope Union & Controller-Free Worker Wiring, Protected Core File Amendments (APPROVED — 2026-12-20)
+Cohesion: 0.33
+Nodes (5): Baseline Conflicts & Protected Core Amendments — v1.6 (Phase 6), INFO-22: Infrastructure & Env Config Additions, INFO-23: Sandbox Infrastructure Implementation & Default Runtime Image Seed, INFO-25: Additive Shared Contracts & Circular DI Prevention (`graphify`-Verified), Protected Core File Amendments (APPROVED — 2026-12-20)
 
-### Community 94 - "backend/package.json"
-Cohesion: 0.14
-Nodes (13): @dmgw/shared@workspace:*, dotenv@^16.4.7, multer@^2.5.0, @types/cookie-parser@^1.4.8, @types/express@^5.0.1, @dmgw/shared, dotenv, name (+5 more)
+### Community 94 - "change-management-worker.service.ts"
+Cohesion: 0.10
+Nodes (20): OpenCompetingProposal, parseJsonValue(), MemberCrPatchInput, basicSchema, CompetingProposalIndex, CompetingRecordProposal, DetectedConflict, NormalizedRecord (+12 more)
 
-### Community 95 - "database.service.ts"
-Cohesion: 0.07
-Nodes (17): DATABASE_URL_OVERRIDE, DbExecutor, DrizzleDb, TransactionClient, schemaVersionValidationRules, validationRules, validationRuleVersions, BeginIdempotencyResult (+9 more)
+### Community 95 - "intake.service.ts"
+Cohesion: 0.15
+Nodes (8): dataBatchProfiles, validationRuns, bigintId, dataBatchStatusEnum, importModeEnum, scalarValue, sourceScopeSchema, uploadImportBodySchema
 
 ### Community 96 - "change-management-api.ts"
-Cohesion: 0.11
-Nodes (19): fetchWithAuth(), doFetch(), parseRawErrorResponse(), postJsonEnvelope(), SubmitChangeRequestResponse, AddChangeRequestItemsDto, AddChangeSetMembersRequestDto, ApproveActionRequestDto (+11 more)
+Cohesion: 0.10
+Nodes (22): RawCsProvenance, fetchWithAuth(), doFetch(), parseRawErrorResponse(), postJsonEnvelope(), SubmitChangeRequestResponse, AddChangeRequestItemsDto, AddChangeSetMembersRequestDto (+14 more)
+
+### Community 97 - "reconciliation.service.ts"
+Cohesion: 0.10
+Nodes (6): DIFF_PARQUET_COLUMNS, escapeLikePattern(), FILTER_COLUMN_MAP, parseJsonSafe(), quoteSqlLiteral(), SORT_COLUMN_MAP
+
+### Community 98 - "DuckDbHttpfsService"
+Cohesion: 0.10
+Nodes (8): DuckDbHttpfsService, RedisService, 1. Phase 5 Deliverables Tree (Added & Updated Files), 2. Backend API, Worker & AC-24/AC-26 Summary, 3. Phase 5 Exit Criteria Verification (All 6 Gates + Hygiene Passed — Exit Code 0), 4. `graphify` Knowledge Graph Reference for Phases 6–8, Phase 5 Handoff Report — Versioning & Audit Ready for Phase 6 Swarm, Versioning REST API (`modules/versioning` — 4 Immutable Read-Only Endpoints per API Spec §3.3)
+
+### Community 99 - "ReconciliationClassification"
+Cohesion: 0.16
+Nodes (17): changeRequests, escapeLikePattern(), isPlainObject(), parseJsonSafe(), ChangeRequestItemsPageResponse, ReconciliationItemsPageResponse, ChangeRequestItemViewDto, CrDeleteDecisionDto (+9 more)
 
 ### Community 100 - "docker-socket-proxy"
 Cohesion: 0.33
 Nodes (6): container_name, image, ports, restart, volumes, docker-socket-proxy
 
+### Community 101 - "dev.mjs"
+Cohesion: 0.14
+Nodes (16): args, downOnExit, ensureEnvFiles(), killTree(), main(), prefixStream(), REQUIRED_CONTAINERS, ROOT (+8 more)
+
 ### Community 102 - "schemas/page.tsx"
+Cohesion: 0.15
+Nodes (12): DATA_TYPES, DatasetSchemasPage(), EditableFieldRow, emptyFieldRow(), parseRuleConfigJson(), RULE_TYPES, SEVERITIES, idempotencyHeaders() (+4 more)
+
+### Community 105 - "iam.facade.ts"
+Cohesion: 0.20
+Nodes (13): permissions, refreshTokens, rolePermissions, userSystemRoles, AccessTokenPayload, IS_PUBLIC_KEY, AuthSessionResult, REFRESH_COOKIE_NAME (+5 more)
+
+### Community 108 - "PipelineWorkerService"
 Cohesion: 0.22
-Nodes (8): DATA_TYPES, DatasetSchemasPage(), EditableFieldRow, emptyFieldRow(), parseRuleConfigJson(), RULE_TYPES, SEVERITIES, ActivateDatasetSchemaResponseDto
+Nodes (4): buildExitCodeErrorSummary(), PipelineWorkerService, toPositiveNumber(), truncate()
 
 ### Community 110 - "INFO-27: Additive `@dmgw/shared` Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`)"
-Cohesion: 0.10
-Nodes (19): 1. Baseline Conflicts & Contract Decisions Requiring Approval, 2. Additive Protected Core & Cross-Module Facade Amendments (Traceability Notes), Baseline Conflicts & Technical Amendments — v1.7 (Phase 7: Pipeline DAG, `EXEC_TEST` Preview, Draft/Publish & Lazy Lineage), CONFLICT-28: Canonical Transformation Draft Lifecycle, Physical Schema & Endpoint Paths (Single Current Draft vs Status-Based Drafts), CONFLICT-29: Pipeline DAG `PUT /graph` & `PATCH /layout` Payload Contract, Edge Rules & `EXECUTE` Preconditions, CONFLICT-31: Execution History Flat List & Lazy Lineage Endpoints / Direction Support (`API Spec §3.5/4.5` vs Phase 7 Brief), INFO-27: Additive `@dmgw/shared` Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`), INFO-29: Zero Changes to `runtime/python-sandbox/` (`dmgw-py-runtime:1.0.0`) (+11 more)
+Cohesion: 0.22
+Nodes (9): INFO-27: Additive `@dmgw/shared` Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`), ExecuteTransformationRequestDto, ExecutionDto, ExpandLineageRequestDto, ExpandLineageResponseDto, PublishDraftRequestDto, PublishDraftResponseDto, RejectDraftRequestDto (+1 more)
 
-### Community 114 - "seed.ts"
-Cohesion: 0.12
-Nodes (14): SeedOptions, AuthMeOrganizationDto, AuthMeProjectDto, DEFAULT_SANDBOX_ALLOWED_PACKAGES, DEFAULT_SANDBOX_PYTHON_VERSION, PermissionDto, RoleDto, DEFAULT_SYSTEM_CONFIGS (+6 more)
+### Community 111 - "e2e/package.json"
+Cohesion: 0.14
+Nodes (17): devDependencies, @dmgw/shared@workspace:*, dotenv@^16.4.7, @playwright/test@^1.52.0, @types/node@^22.14.0, typescript@^5.8.2, @dmgw/shared, dotenv (+9 more)
+
+### Community 114 - "EntityStatus"
+Cohesion: 0.09
+Nodes (21): AuthMeOrganizationDto, AuthMeProjectDto, PermissionDto, PipelineDto, PipelineGraphNodeDto, PipelineVersionSummaryDto, RoleDto, SavePipelineGraphNodeInputDto (+13 more)
+
+### Community 115 - "worker.fixture.ts"
+Cohesion: 0.18
+Nodes (5): redisGet(), startWorkerProcess(), waitForRedisHeartbeat(), apiJson(), createDatasetWithActiveSchema()
+
+### Community 117 - "dataset.dto.ts"
+Cohesion: 0.15
+Nodes (12): bigintId, codeString, createDatasetSchemaSchema, createValidationRuleSchema, createValidationRuleVersionSchema, dataSourceStatusEnum, entityStatusEnum, schemaFieldDataTypeEnum (+4 more)
+
+### Community 120 - "INFO-31: Additive Shared Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`)"
+Cohesion: 0.25
+Nodes (11): CONFLICT-32: Delivery Metadata Contract (`SRS §12.2` / `AC-25` vs `deliveries` DDL & API Spec §3.5) + XLSX/CSV Metadata Embedding, INFO-31: Additive Shared Contracts (`packages/shared/src/contracts.ts` & `contracts.spec.ts`), CreateExportRequestDto, DeliveryArtifactDto, DeliveryDetailDto, DeliveryDto, ExportAcceptedResponseDto, ExportDeliveryJobPayload (+3 more)
+
+### Community 121 - "AuthService"
+Cohesion: 0.43
+Nodes (3): AuthService, hashToken(), parseExpiresInSeconds()
+
+### Community 122 - "loadRowsIntoValidationTable"
+Cohesion: 0.47
+Nodes (6): loadRowsIntoValidationTable(), quoteIdent(), quoteLiteral(), schemaTypeToDuckDbType(), serializeValueForDuckDbVarchar(), writeTypedDatasetParquet()
+
+### Community 124 - "ChangeRequestSourceType"
+Cohesion: 0.50
+Nodes (4): RawCrProvenance, DatasetVersionChangeRequestProvenanceDto, MissingEligibleChangeRequestDto, ChangeRequestSourceType
+
+### Community 125 - ".lookupBaseRecordsByBusinessKeys"
+Cohesion: 0.67
+Nodes (3): formatSqlTypedLiteral(), quoteSqlIdent(), quoteSqlLiteral()
+
+### Community 129 - "CONFLICT-29: Pipeline DAG `PUT /graph` & `PATCH /layout` Payload Contract, Edge Rules & `EXECUTE` Preconditions"
+Cohesion: 0.67
+Nodes (3): CONFLICT-29: Pipeline DAG `PUT /graph` & `PATCH /layout` Payload Contract, Edge Rules & `EXECUTE` Preconditions, SavePipelineGraphRequestDto, UpdatePipelineLayoutRequestDto
 
 ## Knowledge Gaps
-- **4 isolated node(s):** `SandboxRunnerPort Boundary (Deferred to Phase 6)`, `Monorepo Workspace Structure (HLD-2A)`, `MVP In-Scope & Out-of-Scope Boundaries`, `3-Scope Permission Catalog (51 Permissions)`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 812 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **5 isolated node(s):** `RFC-4180`, `SandboxRunnerPort Boundary (Deferred to Phase 6)`, `Monorepo Workspace Structure (HLD-2A)`, `MVP In-Scope & Out-of-Scope Boundaries`, `3-Scope Permission Catalog (51 Permissions)`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 861 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppError` connect `AppError` to `DatabaseService`, `HTTP Pipeline & Idempotency`, `TransactionContext`, `Environment Config & Migrations`, `drizzle-orm`, `DatasetsService`, `worker.module.ts`, `execution-lineage.service.ts`, `ChangeRequestService`, `WorkspaceService`, `Change Set Service & Locks`, `.recordEvent`, `IntakeFacade`, `domain-policy.guard.ts`, `pipeline.dto.ts`, `transformation-run.service.ts`, `change-request.service.ts`, `.publishDraft`, `pipeline-dag-lineage.int-spec.ts`, `intake-validator.ts`, `ReconciliationService`, `permission.guard.ts`, `versioning-query.helper.ts`, `config.service.ts`, `database.service.ts`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
-- **What connects `SandboxRunnerPort Boundary (Deferred to Phase 6)`, `Monorepo Workspace Structure (HLD-2A)`, `MVP In-Scope & Out-of-Scope Boundaries` to the rest of the system?**
-  _4 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `src/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.1414141414141414 - nodes in this community are weakly interconnected._
-- **Why does `RequirePermission()` connect `PipelineController` to `HTTP Pipeline & Idempotency`, `drizzle-orm`, `Datasets REST Controller`, `Change Requests REST Controller`, `ConfigController`, `Data Intake REST Controller`, `execution-lineage.service.ts`, `Change Sets REST Controller`, `reconciliation.controller.ts`, `Schemas & Validation Controller`, `pipeline.dto.ts`, `Organizations REST Controller`, `Projects REST Controller`, `Data Sources REST Controller`, `.publishDraft`, `versioning.controller.ts`, `.createVersion`, `pipeline.controller.ts`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
+- **Why does `AppError` connect `.recordEvent` to `DatabaseService`, `HTTP Pipeline & Idempotency`, `TransactionContext`, `Environment Config & Migrations`, `dataset.facade.ts`, `.getUsersByIds`, `.getUserById`, `ConfigController`, `execution-lineage.service.ts`, `ChangeRequestService`, `WorkspaceService`, `Change Set Service & Locks`, `export.service.ts`, `IntakeFacade`, `domain-policy.guard.ts`, `pipeline.dto.ts`, `transformation-run.service.ts`, `ReconciliationFacade`, `permission.guard.ts`, `versioning-query.helper.ts`, `change-request.service.ts`, `change-management-worker.service.ts`, `intake.service.ts`, `reconciliation.service.ts`, `ReconciliationClassification`, `iam.facade.ts`, `PipelineService`, `PipelineGraphService`, `AuthService`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Are the 3 inferred relationships involving `TransactionContext` (e.g. with `Phase 5 Graphify & Baseline Audit Summary` and `CONFLICT-33: Export Idempotency, Lifecycle/Failure S3 Cleanup Reason, `APPROVER` Download Permission & Audit Actions`) actually correct?**
+  _`TransactionContext` has 3 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `RFC-4180`, `SandboxRunnerPort Boundary (Deferred to Phase 6)`, `Monorepo Workspace Structure (HLD-2A)` to the rest of the system?**
+  _5 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `AppShell` be split into smaller, more focused modules?**
+  _Cohesion score 0.11161387631975868 - nodes in this community are weakly interconnected._
+- **Why does `@nestjs/common` connect `HTTP Pipeline & Idempotency` to `DatabaseService`, `Environment Config & Migrations`, `dataset.facade.ts`, `worker.module.ts`, `app.module.ts`, `export.service.ts`, `domain-policy.guard.ts`, `transformation-run.service.ts`, `change-requests-apply.int-spec.ts`, `backend/package.json`, `pipeline-dag-lineage.int-spec.ts`, `versioning.controller.ts`, `permission.guard.ts`, `versioning-query.helper.ts`, `sandbox-reaper.service.ts`, `pipeline.controller.ts`, `change-request.service.ts`, `change-management-worker.service.ts`, `intake.service.ts`, `reconciliation.service.ts`, `iam.facade.ts`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
 - **Should `Governance Rules & Conflicts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05387861084063616 - nodes in this community are weakly interconnected._
-- **Why does `RequestWithContext` connect `Change Sets REST Controller` to `DatabaseService`, `HTTP Pipeline & Idempotency`, `drizzle-orm`, `worker.module.ts`, `Datasets REST Controller`, `Change Requests REST Controller`, `ConfigController`, `Data Intake REST Controller`, `ChangeRequestService`, `WorkspaceService`, `Change Set Service & Locks`, `reconciliation.controller.ts`, `PipelineController`, `domain-policy.guard.ts`, `Schemas & Validation Controller`, `pipeline.dto.ts`, `Organizations REST Controller`, `change-request.service.ts`, `Auth REST Controller`, `Projects REST Controller`, `Data Sources REST Controller`, `.publishDraft`, `permission.guard.ts`, `.createVersion`, `pipeline.controller.ts`, `database.service.ts`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
-- **Should `DatabaseService` be split into smaller, more focused modules?**
-  _Cohesion score 0.0474129045557617 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.050888286660644384 - nodes in this community are weakly interconnected._
+- **Why does `DMGW Software Requirements Specification (SRS) v1.0 Final` connect `Architecture & SRS Baseline` to `Environment Config & Migrations`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._

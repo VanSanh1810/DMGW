@@ -45,6 +45,9 @@ export default function DatasetDetailPage() {
     Permission.VERSION_READ,
     project?.organizationId,
   );
+  const canViewExports =
+    hasProjectPermission(me, projectId, Permission.EXPORT_READ, project?.organizationId) ||
+    hasProjectPermission(me, projectId, Permission.EXPORT_CREATE, project?.organizationId);
 
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState('');
@@ -144,6 +147,15 @@ export default function DatasetDetailPage() {
                 className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
               >
                 Version History
+              </Link>
+            )}
+            {canViewExports && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/exports`}
+                data-testid="manage-exports-link"
+                className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Export &amp; Delivery
               </Link>
             )}
             <Link

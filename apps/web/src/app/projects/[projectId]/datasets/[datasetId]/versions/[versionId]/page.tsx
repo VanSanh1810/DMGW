@@ -80,8 +80,20 @@ export default function DatasetVersionDetailPage() {
     versionId: string;
   }>();
   const { me } = useAuth();
-  const { selectedProjectId, setSelectedProjectId } = useWorkspace();
-  const canReadLineage = hasProjectPermission(me, projectId, Permission.LINEAGE_READ);
+  const { selectedProjectId, setSelectedProjectId, projects } = useWorkspace();
+  const project = projects.find((p) => p.id === projectId);
+  const canReadLineage = hasProjectPermission(
+    me,
+    projectId,
+    Permission.LINEAGE_READ,
+    project?.organizationId,
+  );
+  const canCreateExport = hasProjectPermission(
+    me,
+    projectId,
+    Permission.EXPORT_CREATE,
+    project?.organizationId,
+  );
 
   const [activeTab, setActiveTab] = useState<'viewer' | 'changes'>('viewer');
   const [copiedHash, setCopiedHash] = useState(false);
@@ -255,15 +267,26 @@ export default function DatasetVersionDetailPage() {
               Dataset Overview
             </Link>
           </div>
-          {canReadLineage && (
-            <Link
-              href={`/projects/${projectId}/lineage/${versionId}`}
-              data-testid="open-lineage-link"
-              className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-            >
-              View Lineage
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreateExport && (
+              <Link
+                href={`/projects/${projectId}/datasets/${datasetId}/exports?versionId=${versionId}`}
+                data-testid="export-this-version-link"
+                className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                Export this Version
+              </Link>
+            )}
+            {canReadLineage && (
+              <Link
+                href={`/projects/${projectId}/lineage/${versionId}`}
+                data-testid="open-lineage-link"
+                className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                View Lineage
+              </Link>
+            )}
+          </div>
         </div>
 
         <ErrorAlert

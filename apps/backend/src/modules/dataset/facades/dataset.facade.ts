@@ -58,6 +58,18 @@ export class DatasetFacade {
     return rows[0]?.count ?? 0;
   }
 
+  async getDatasetIdsByProject(
+    projectId: string,
+    tx?: TransactionContext,
+  ): Promise<string[]> {
+    const db = this.database.executor(tx);
+    const rows = await db
+      .select({ id: datasets.id })
+      .from(datasets)
+      .where(eq(datasets.projectId, projectId));
+    return rows.map((r) => r.id);
+  }
+
   async resolveProjectIdForDataset(
     datasetId: string,
     tx?: TransactionContext,

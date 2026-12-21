@@ -22,7 +22,6 @@
   "59": "Base TypeScript Compiler Options",
   "60": "Workspace TypeScript Configs",
   "61": "Web TypeScript Compiler Options",
-  "63": "Batch Detail UI Page",
   "65": "Backend TS Decorator Options",
   "67": "MinIO Init Compose Service",
   "68": "Docker Compose Healthchecks",
@@ -32,7 +31,6 @@
   "74": "Redis Compose Service",
   "75": "E2E TypeScript Config",
   "77": "Idempotency Integration Test Stub",
-  "78": "Conflict Resolution Card UI",
   "80": "Postgres Compose Environment",
   "82": "PNPM Workspace Config"
 }

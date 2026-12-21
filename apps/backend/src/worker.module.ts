@@ -15,6 +15,7 @@ import { ChangeManagementWorkerService } from './modules/change-management/servi
 import { ZombieLockRescueService } from './modules/change-management/services/zombie-lock-rescue.service';
 import { ConfigFacade } from './modules/config/facades/config.facade';
 import { DatasetFacade } from './modules/dataset/facades/dataset.facade';
+import { IamFacade } from './modules/iam/facades/iam.facade';
 import { IntakeFacade } from './modules/intake/facades/intake.facade';
 import { IntakeWorkerService } from './modules/intake/services/intake-worker.service';
 import { PipelineFacade } from './modules/pipeline/facades/pipeline.facade';
@@ -24,7 +25,9 @@ import { WorkerTempSweeperService } from './modules/pipeline/services/worker-tem
 import { ReconciliationFacade } from './modules/reconciliation/facades/reconciliation.facade';
 import { ReconciliationWorkerService } from './modules/reconciliation/services/reconciliation-worker.service';
 import { VersioningFacade } from './modules/versioning/facades/versioning.facade';
+import { ExportWorkerService } from './modules/versioning/services/export-worker.service';
 import { WorkspaceFacade } from './modules/workspace/facades/workspace.facade';
+import { RetentionCleanupService } from './worker/retention-cleanup.service';
 import {
   DataHeavyProcessor,
   MaintenanceProcessor,
@@ -57,9 +60,11 @@ import {
     JsonLoggerService,
     IdempotencyService,
     AuditFacade,
+    IamFacade,
     WorkspaceFacade,
     ConfigFacade,
     VersioningFacade,
+    ExportWorkerService,
     DatasetFacade,
     IntakeFacade,
     IntakeWorkerService,
@@ -72,6 +77,7 @@ import {
     ReconciliationWorkerService,
     ChangeManagementWorkerService,
     ZombieLockRescueService,
+    RetentionCleanupService,
     DataHeavyProcessor,
     TransformExecProcessor,
     MaintenanceProcessor,

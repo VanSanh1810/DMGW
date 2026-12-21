@@ -24,7 +24,7 @@ import {
 } from '@dmgw/shared';
 import { type DuckDBConnection } from '@duckdb/node-api';
 import { HttpStatus, Inject, Injectable, forwardRef } from '@nestjs/common';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { AppError } from '../../../core/common/app-error';
 import {
   DatabaseService,
@@ -250,6 +250,54 @@ export class IntakeFacade {
     }
 
     return result;
+  }
+
+  async collectAndClearExpiredErrorReports(
+    datasetIds: string[],
+    cutoffDate: Date,
+    tx: TransactionContext,
+  ): Promise<string[]> {
+    if (datasetIds.length === 0) return [];
+
+    const uniqueDatasetIds = Array.from(new Set(datasetIds));
+    const rows = await tx.db
+      .select({
+        id: validationRuns.id,
+        errorReportS3Key: validationRuns.errorReportS3Key,
+      })
+      .from(validationRuns)
+      .where(
+        and(
+          inArray(validationRuns.datasetId, uniqueDatasetIds),
+          inArray(validationRuns.status, [
+            ValidationRunStatus.PASSED,
+            ValidationRunStatus.FAILED,
+            ValidationRunStatus.SYSTEM_ERROR,
+          ]),
+          isNotNull(validationRuns.errorReportS3Key),
+          sql`COALESCE(${validationRuns.completedAt}, ${validationRuns.executedAt}) < ${cutoffDate}`,
+        ),
+      );
+
+    if (rows.length === 0) return [];
+
+    await tx.db
+      .update(validationRuns)
+      .set({ errorReportS3Key: null })
+      .where(
+        inArray(
+          validationRuns.id,
+          rows.map((r) => r.id),
+        ),
+      );
+
+    return Array.from(
+      new Set(
+        rows
+          .map((r) => r.errorReportS3Key)
+          .filter((k): k is string => Boolean(k)),
+      ),
+    );
   }
 
   validateDuckDbRawBatchTable(

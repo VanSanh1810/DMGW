@@ -6,11 +6,14 @@ import {
   type CrApplyJobPayload,
   type CsApplyJobPayload,
   type CsValidateJobPayload,
+  EXPORT_DELIVERY_JOB,
+  type ExportDeliveryJobPayload,
   IDEMPOTENCY_CLEANUP_JOB,
   INTAKE_PROCESS_BATCH_JOB,
   type IntakeJobPayload,
   QueueName,
   RECONCILIATION_RUN_JOB,
+  RETENTION_CLEANUP_JOB,
   type ReconciliationJobPayload,
   SANDBOX_REAPER_JOB,
   TRANSFORM_RUN_JOB,
@@ -34,6 +37,8 @@ import { PipelineWorkerService } from '../modules/pipeline/services/pipeline-wor
 import { SandboxReaperService } from '../modules/pipeline/services/sandbox-reaper.service';
 import { WorkerTempSweeperService } from '../modules/pipeline/services/worker-temp-sweeper.service';
 import { ReconciliationWorkerService } from '../modules/reconciliation/services/reconciliation-worker.service';
+import { ExportWorkerService } from '../modules/versioning/services/export-worker.service';
+import { RetentionCleanupService } from './retention-cleanup.service';
 
 @Processor(QueueName.DATA_HEAVY, {
   concurrency: 2,
@@ -47,6 +52,7 @@ export class DataHeavyProcessor extends WorkerHost {
     private readonly intakeWorkerService: IntakeWorkerService,
     private readonly reconciliationWorkerService: ReconciliationWorkerService,
     private readonly changeManagementWorkerService: ChangeManagementWorkerService,
+    private readonly exportWorkerService: ExportWorkerService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -105,6 +111,16 @@ export class DataHeavyProcessor extends WorkerHost {
         jobId: String(job.id ?? payload.commitId),
       });
     }
+    if (job.name === EXPORT_DELIVERY_JOB) {
+      const payload = job.data as ExportDeliveryJobPayload;
+      const maxAttempts =
+        typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 3;
+      return this.exportWorkerService.processExport(payload, {
+        jobId: String(job.id ?? payload.deliveryId),
+        attemptsMade: job.attemptsMade,
+        maxAttempts,
+      });
+    }
     return { status: 'UNHANDLED_JOB_TYPE', name: job.name };
   }
 }
@@ -145,6 +161,7 @@ export class MaintenanceProcessor extends WorkerHost {
     private readonly idempotencyService: IdempotencyService,
     private readonly sandboxReaperService: SandboxReaperService,
     private readonly workerTempSweeperService: WorkerTempSweeperService,
+    private readonly retentionCleanupService: RetentionCleanupService,
     private readonly logger: JsonLoggerService,
   ) {
     super();
@@ -170,6 +187,9 @@ export class MaintenanceProcessor extends WorkerHost {
     if (job.name === WORKER_TEMP_SWEEP_JOB) {
       return this.workerTempSweeperService.sweepOrphanedTempDirs();
     }
+    if (job.name === RETENTION_CLEANUP_JOB) {
+      return this.retentionCleanupService.runRetentionCleanup();
+    }
     return { status: 'OK', name: job.name };
   }
 }
@@ -186,6 +206,7 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
     @InjectQueue(QueueName.MAINTENANCE)
     private readonly maintenanceQueue: Queue,
     private readonly workerTempSweeperService: WorkerTempSweeperService,
+    private readonly retentionCleanupService: RetentionCleanupService,
     private readonly logger: JsonLoggerService,
   ) {}
 
@@ -224,6 +245,11 @@ export class WorkerHeartbeatService implements OnModuleInit, OnModuleDestroy {
       'schedule:worker-temp-sweep',
       { every: 900_000 },
       { name: WORKER_TEMP_SWEEP_JOB, data: {} },
+    );
+    await this.maintenanceQueue.upsertJobScheduler(
+      'schedule:retention-cleanup',
+      { every: 86_400_000 },
+      { name: RETENTION_CLEANUP_JOB, data: {} },
     );
     this.timer = setInterval(() => {
       void this.beat();
